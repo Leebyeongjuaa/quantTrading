@@ -36,6 +36,7 @@ new page takes minutes, not an hour.
 - <another>" \
      --intro "안 먹히는 상황: 
 - <failure mode, with the number that shows it if there is one>" \
+     --table "<title>|<sweep.csv>|<optional caption>" \
      --note "<one finding>" --note "<another finding>" \
      --out <report-dir> \
      "<legend label>|<short end-label>=<runs>/<name>" ...
@@ -45,6 +46,10 @@ new page takes minutes, not an hour.
    colon is the block heading, the rest is paragraphs, and lines starting with `- ` become
    bullets. Always give the three blocks above (intent / where it works with example situations
    / where it fails) so a reader who has not followed the conversation understands the page.
+
+   `--table` is repeatable and renders a CSV (first row = header) as a card after the monthly
+   table. Use it for parameter sweeps, regime splits and drawdown episodes instead of adding
+   more chart series; keep the chart series to the baseline plus the 2-4 most informative variants.
 
    The first series gets palette slot 1 (blue), the second orange, then aqua, yellow; keep the
    baseline first so colours stay stable across pages. Labels are Korean when the conversation is.

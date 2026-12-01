@@ -182,6 +182,7 @@ td.pos { color: var(--pos); }
   <div id="symbol-sections" style="display: contents"></div>
   <section class="card"><h2>지표 요약</h2><div class="scroll"><table id="table"></table></div></section>
   <section class="card"><h2>월별 (봉 승률 % / 일 승률 % / 월 수익률 %)</h2><div class="scroll"><table id="months"></table></div></section>
+  __TABLES__
   __NOTES__
 </main>
 <script>
@@ -350,6 +351,8 @@ def main():
     ap.add_argument("--title", required=True)
     ap.add_argument("--subtitle", default="")
     ap.add_argument("--note", action="append", default=[], help="bullet for the notes section (repeatable)")
+    ap.add_argument("--table", action="append", default=[],
+                    help="extra table card after the monthly table, repeatable: 'Title|path.csv' (first row = header; optional 'Title|path.csv|caption')")
     ap.add_argument("--intro", action="append", default=[],
                     help="intro block under the title, repeatable: 'Heading: text' (text paragraphs; lines starting with '- ' become bullets)")
     ap.add_argument("--booksize", type=float, default=1_000_000.0)
@@ -371,6 +374,20 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     json.dump({"booksize": a.booksize, "fees": fees, "series": series, "runs": runs}, open(os.path.join(a.out, "data.json"), "w"), separators=(",", ":"))
     esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    tables = ""
+    for raw in a.table:
+        parts = raw.split("|")
+        ttl, path = parts[0], parts[1]
+        cap = parts[2] if len(parts) > 2 else ""
+        with open(path, newline="") as fh:
+            rows = list(csv.reader(fh))
+        if not rows:
+            continue
+        head = "".join(f"<th>{esc(c)}</th>" for c in rows[0])
+        body = "".join("<tr>" + "".join(f"<td>{esc(c)}</td>" for c in r) + "</tr>" for r in rows[1:])
+        tables += (f'<section class="card"><h2>{esc(ttl)}</h2>'
+                   + (f'<div class="rel">{esc(cap)}</div>' if cap else "")
+                   + f'<div class="scroll"><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div></section>')
     notes = ""
     if a.note:
         notes = '<section class="card"><h2>읽는 법</h2><ul class="notes">' + "".join(f"<li>{esc(n)}</li>" for n in a.note) + "</ul></section>"
@@ -392,7 +409,7 @@ def main():
         intro = '<section class="card intro">' + "".join(blocks) + "</section>"
     light = " ".join(f"--s{i + 1}: {PALETTE[i][0]};" for i in range(len(PALETTE)))
     dark = " ".join(f"--s{i + 1}: {PALETTE[i][1]};" for i in range(len(PALETTE)))
-    html = (TEMPLATE.replace("__TITLE__", esc(a.title)).replace("__SUBTITLE__", esc(a.subtitle)).replace("__NOTES__", notes).replace("__INTRO__", intro)
+    html = (TEMPLATE.replace("__TITLE__", esc(a.title)).replace("__SUBTITLE__", esc(a.subtitle)).replace("__NOTES__", notes).replace("__TABLES__", tables).replace("__INTRO__", intro)
             .replace("__LIGHT_SLOTS__", light).replace("__DARK_SLOTS__", dark))
     open(os.path.join(a.out, "index.html"), "w").write(html)
     print(f"wrote {a.out}/index.html and data.json ({os.path.getsize(os.path.join(a.out, 'data.json'))} bytes)")
