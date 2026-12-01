@@ -67,7 +67,8 @@ quantTrading/
   shared tooling (`tools/wq-report`, skills). Merges the per-strategy branches.
 - **Per-strategy analysis sessions**, one per strategy, each on its own branch
   (`claude/analysis-rev1h`, `claude/analysis-resid24`, `claude/analysis-trend48`,
-  `claude/analysis-shock`): own the matching `research/*.md` note and its artifacts. They do not
+  `claude/analysis-shock`, `claude/analysis-trend-accel`, `claude/analysis-ma-cross`): own the
+  matching `research/*.md` note and its artifacts. They do not
   change engine code or shared tooling; engine requests go to the integration session.
 - **New strategy:** when the user wants to build one, the integration session first listens to
   the idea, then creates a dedicated session named after it (title, branch, note) using the
