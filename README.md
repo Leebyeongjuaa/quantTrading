@@ -6,7 +6,7 @@ Not merged into code branches.
 | panel | symbols | resolution | span | source |
 |---|---|---|---|---|
 | `data/crypto30_long` | 30 (AAVE ... ZRO) | 1h | 2024-09-22 .. 2026-12-01 (800 days) | Lighter, Binance USDT-M backfill before listing |
-| `data/crypto30_5m` | same | 5m | 180 days | Lighter |
+| `data/crypto30_5m` | same | 5m | 2026-06-04 .. 2026-12-01 (180 days) | Lighter |
 
 Restore into a checkout of a code branch:
 

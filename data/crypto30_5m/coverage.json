@@ -1,0 +1,302 @@
+[
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 27,
+    "symbol": "AAVE",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 50,
+    "symbol": "ARB",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 9,
+    "symbol": "AVAX",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 25,
+    "symbol": "BNB",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 1,
+    "symbol": "BTC",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 3,
+    "symbol": "DOGE",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 29,
+    "symbol": "ENA",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 0,
+    "symbol": "ETH",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 12,
+    "symbol": "GRAM",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 24,
+    "symbol": "HYPE",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 26,
+    "symbol": "JUP",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 8,
+    "symbol": "LINK",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 120,
+    "symbol": "LIT",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 35,
+    "symbol": "LTC",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 91,
+    "symbol": "MON",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 10,
+    "symbol": "NEAR",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 38,
+    "symbol": "ONDO",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 48,
+    "symbol": "PAXG",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 45,
+    "symbol": "PUMP",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 2,
+    "symbol": "SOL",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 16,
+    "symbol": "SUI",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 13,
+    "symbol": "TAO",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 43,
+    "symbol": "TRX",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 30,
+    "symbol": "UNI",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 69,
+    "symbol": "VVV",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 6,
+    "symbol": "WLD",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 77,
+    "symbol": "XMR",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 7,
+    "symbol": "XRP",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 90,
+    "symbol": "ZEC",
+    "to": 1796113500000
+  },
+  {
+    "bars": 51840,
+    "binance_bars": 0,
+    "binance_ratio": 1.0,
+    "from": 1780561800000,
+    "lighter_from": 1780561800000,
+    "market_id": 60,
+    "symbol": "ZRO",
+    "to": 1796113500000
+  }
+]
