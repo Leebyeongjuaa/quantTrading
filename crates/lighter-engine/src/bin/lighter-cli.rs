@@ -77,6 +77,10 @@ enum Cmd {
         fallback: Fallback,
         #[arg(long)]
         out_dir: std::path::PathBuf,
+        /// Extend existing files: fetch only bars after each file's last timestamp and append
+        /// (the last stored bar is re-fetched). Without this, existing files are skipped.
+        #[arg(long)]
+        update: bool,
     },
     /// Dump raw WebSocket frames for a market (debugging).
     WsDump {
@@ -344,6 +348,7 @@ async fn main() -> anyhow::Result<()> {
             resample,
             fallback,
             out_dir,
+            update,
         } => {
             if !lighter_engine::rest::CANDLE_RESOLUTIONS.contains(&resolution.as_str()) {
                 bail!(
@@ -385,6 +390,9 @@ async fn main() -> anyhow::Result<()> {
                 if t % src_ms != 0 || t <= src_ms {
                     bail!("--resample must be a multiple of {resolution}");
                 }
+                if update {
+                    bail!("--update cannot be combined with --resample");
+                }
             }
             std::fs::create_dir_all(&out_dir)?;
             let end = chrono::Utc::now().timestamp_millis();
@@ -395,10 +403,53 @@ async fn main() -> anyhow::Result<()> {
             };
             let mut coverage = Vec::new();
             for m in chosen {
-                // Skip existing files so an interrupted download can be resumed.
+                // Skip existing files so an interrupted download can be resumed; with --update,
+                // extend them from their last bar instead.
                 let path = out_dir.join(format!("{}.csv", m.symbol));
                 if path.exists() {
-                    println!("{:<10} exists, skipping", m.symbol);
+                    if !update {
+                        println!("{:<10} exists, skipping", m.symbol);
+                        continue;
+                    }
+                    let f = std::fs::File::open(&path)
+                        .with_context(|| format!("open {}", path.display()))?;
+                    let existing = candles::read_csv(std::io::BufReader::new(f))?;
+                    let from = existing.last().map(|c| c.open_time_ms).unwrap_or(start);
+                    if end - from < src_ms {
+                        println!("{:<10} up to date", m.symbol);
+                        continue;
+                    }
+                    let fresh = match rest
+                        .candles_range(m.market_id, &resolution, from, end)
+                        .await
+                    {
+                        Ok(c) => c,
+                        Err(e) => {
+                            eprintln!("{}: candle update failed, skipping: {e}", m.symbol);
+                            continue;
+                        }
+                    };
+                    let (merged, added) = candles::merge_update(&existing, &fresh);
+                    let f = std::fs::File::create(&path)
+                        .with_context(|| format!("create {}", path.display()))?;
+                    candles::write_csv(std::io::BufWriter::new(f), &merged)?;
+                    let last = merged.last().map(|c| c.open_time_ms);
+                    println!(
+                        "{:<10} +{added:>4} bars  now {} .. {}",
+                        m.symbol,
+                        merged.len(),
+                        last.and_then(chrono::DateTime::from_timestamp_millis)
+                            .map(|d| d.format("%Y-%m-%d %H:%M").to_string())
+                            .unwrap_or_else(|| "-".into())
+                    );
+                    coverage.push(serde_json::json!({
+                        "symbol": m.symbol,
+                        "market_id": m.market_id,
+                        "bars": merged.len(),
+                        "from": merged.first().map(|c| c.open_time_ms),
+                        "to": last,
+                        "updated": added,
+                    }));
                     continue;
                 }
                 let lighter = match rest

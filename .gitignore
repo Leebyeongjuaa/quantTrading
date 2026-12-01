@@ -6,3 +6,4 @@ synthetic/
 *.csv
 !tests/fixtures/*.csv
 tools/go-signer-check/go-signer-check
+data/

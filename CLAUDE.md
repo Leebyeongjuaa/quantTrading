@@ -45,6 +45,7 @@ quantTrading/
 ├── research/                        # alpha notes (signal, settings, results, how to reproduce)
 ├── tools/wq-report/build.py         # standard comparison page from `wq-bt run --out` dirs (see .claude/skills/wq-report)
 ├── tools/wq-report/combine.py       # net several run dirs into one combined-book run dir (allocation-weighted)
+├── tools/fetch-data.sh              # restore candle panels from the orphan `data` branch (+ --update to extend from Lighter)
 ├── tools/go-signer-check/           # Go program verifying Rust signatures with lighter-go
 ├── .claude/skills/wq-report/        # skill: build + publish the standard backtest chart page
 ├── .claude/strategy-session.md      # how to spin up a per-strategy analysis session (prompt template)
@@ -71,6 +72,17 @@ quantTrading/
 - **New strategy:** when the user wants to build one, the integration session first listens to
   the idea, then creates a dedicated session named after it (title, branch, note) using the
   template in `.claude/strategy-session.md`. The analysis happens in that session.
+
+## Data snapshots
+
+- Candle panels used by the research notes live gzipped on the orphan branch `data`
+  (`data/crypto30_long` 1h with Binance backfill, `data/crypto30_5m` 5m 180 d). `data/` is
+  git-ignored on code branches; `tools/fetch-data.sh [--update]` restores it and, with
+  `--update`, appends the latest bars via `lighter-cli candles-universe --update`.
+- Only the integration session refreshes the snapshot: run `tools/fetch-data.sh --update`,
+  gzip the CSVs into the same layout, commit a single new snapshot on `data` and
+  force-push (`--force-with-lease`) so the branch keeps one snapshot. Analysis sessions never
+  push to `data`; they update locally.
 
 ## Conventions
 

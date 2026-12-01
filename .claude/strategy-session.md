@@ -25,11 +25,12 @@ When the user says they want to build a new strategy, the integration session:
 - 연산자 목록은 `wq-bt ops`. 새 연산자가 필요하면 직접 추가하지 말고 통합 세션에 요청하세요
   (엔진 코드와 공용 툴링은 통합 세션 소유).
 
-데이터(새 컨테이너라 다시 받아야 함, 백그라운드로 시작):
+데이터(새 컨테이너에는 없음; 스냅샷 복원이 먼저, Lighter 다운로드는 최신 봉 보충에만):
 cargo build --release -p lighter-engine -p wq-backtest
-target/release/lighter-cli candles-universe --symbols AAVE,ARB,AVAX,BNB,BTC,DOGE,ENA,ETH,GRAM,HYPE,JUP,LINK,LIT,LTC,MON,NEAR,ONDO,PAXG,PUMP,SOL,SUI,TAO,TRX,UNI,VVV,WLD,XMR,XRP,ZEC,ZRO --resolution 1h --days 800 --fallback binance --out-dir data/crypto30_long
-target/release/lighter-cli candles-universe --symbols <같은 목록> --resolution 5m --days 180 --out-dir data/crypto30_5m
-(`data/`가 git-ignored인지 확인. WebSocket은 샌드박스에서 막혀 있으니 REST만.)
+tools/fetch-data.sh --update     # data 브랜치에서 data/crypto30_long(1h, 26개월+)과 data/crypto30_5m(5m, 180일) 복원 후 최신 봉까지 이어받기(수십 초 + 1~2분)
+(`data/`는 git-ignored. 스냅샷을 처음부터 다시 받을 필요는 없다. 전체 재다운로드는
+`lighter-cli candles-universe --symbols ... --resolution 1h --days 800 --fallback binance --out-dir ...`이며 수십 분 걸린다.
+WebSocket은 샌드박스에서 막혀 있으니 REST만. data 브랜치에는 푸시하지 말 것: 스냅샷 갱신은 통합 세션이 한다.)
 
 규칙: look-ahead 금지(신호 t는 t+1 수익). 비용 후 Sharpe는 pnl.csv를 UTC 일 단위로 합산하고
 봉별 turnover×bps/1e4×book을 뺀 값. 기본 설정은 delay 0, decay 0, market neutral, truncation 0.1,
