@@ -136,3 +136,92 @@ listed in the Results section's expressions.
    minimum number of bars after the shock clears, to cut the entry/exit churn.
 3. Combine with the 24h residual reversal as a conviction overlay (larger weight when the shock
    is counter-trend).
+
+## Deep-dive artifact
+
+Single-strategy analysis page (sensitivity, latency, universe, event study, regimes,
+concentration, drawdowns): https://claude.ai/artifact/G6r1r7fPYyTtQTToQmSKvz
+Built with `tools/wq-report/build.py --intro/--table` from the baseline run plus
+`$S/analysis/shock/runs/*`; tables are in `$S/analysis/shock/tables/*.csv`
+(scratchpad, regenerate with `analysis/shock_tables.py` + `analysis/shock_runs.sh`).
+Sharpe in the tables below is from daily aggregation (slightly below summary.json's bar-level
+value, e.g. 2.36 vs 2.42).
+
+### Sensitivity (1h panel, Sharpe 0 / 1 / 2 bps)
+
+| variant | Sharpe | annual | turn/day | margin | max DD | names L/S | gross |
+|---|---|---|---|---|---|---|---|
+| baseline: neutral, residual weight, 48h, z ≥ 2, R² ≥ 0.3 | 2.36 / 1.35 / 0.33 | +61% | 715% | 2.32 | 16% | 0.5 / 0.5 | 22% |
+| window 24h | 1.84 / 0.66 / -0.51 | +34% | 595% | 1.56 | 18% | 0.3 / 0.3 | 14% |
+| window 96h | 0.79 / -0.07 / -0.92 | +22% | 656% | 0.92 | 27% | 0.7 / 0.6 | 26% |
+| slope weight | 1.84 / 0.84 / -0.17 | +47% | 699% | 1.83 | 16% | 0.5 / 0.5 | 22% |
+| sign-only weight (±1) | 1.28 / 0.91 / 0.54 | +9% | 69% | 3.43 | 5% | 0.0 / 0.0 | 2% |
+| directional 48h | 1.34 / 0.71 / 0.09 | +94% | 1198% | 2.14 | 61% | 0.6 / 0.7 | 44% |
+| directional 24h | 3.07 / 2.31 / 1.55 | +184% | 1244% | 4.05 | 41% | 0.4 / 0.4 | 33% |
+| control: with-trend shock | 0.67 / 0.09 / -0.50 | +18% | 440% | 1.15 | 46% | 0.3 / 0.3 | 14% |
+| delay 1 bar | 1.54 / 0.49 / -0.56 | +38% | 716% | 1.47 | 26% | 0.5 / 0.5 | 22% |
+| 5m panel, fill +5 min | 4.27 / 2.89 / 1.49 | +127% | 1142% | 3.05 | 8% | 0.5 / 0.5 | 20% |
+| 5m panel, fill +15 min | 3.68 / 2.27 / 0.84 | +108% | 1142% | 2.59 | 8% | 0.5 / 0.5 | 20% |
+
+Sign-only weighting is nearly empty: same-sign names cancel under market neutralization, so
+only opposite-sign pairs survive. The residual magnitude is the information.
+
+Universe (top-N by trailing dollar volume):
+
+| universe | Sharpe 0 / 1 / 2 bps | annual | turn/day | margin | max DD | gross |
+|---|---|---|---|---|---|---|
+| 30 (all, baseline) | 2.36 / 1.35 / 0.33 | +61% | 715% | 2.32 | 16% | 22% |
+| 20 static | 1.25 / 0.02 / -1.21 | +19% | 502% | 1.01 | 15% | 15% |
+| 20 dynamic | 2.61 / 1.71 / 0.81 | +59% | 560% | 2.90 | 14% | 17% |
+| 10 static | 1.24 / 0.12 / -1.00 | +11% | 284% | 1.11 | 11% | 9% |
+| 10 dynamic | 2.48 / 1.80 / 1.11 | +39% | 295% | 3.61 | 17% | 9% |
+
+### Event study (11,046 entries; forward log return in the trend direction, hit rate)
+
+| bucket | n | +1h | +2h | +4h | +8h | +24h |
+|---|---|---|---|---|---|---|
+| \|z\| 2–2.5 | 8267 | +0.01% (54%) | +0.05% (53%) | +0.09% (53%) | +0.13% (51%) | +0.31% (52%) |
+| \|z\| 2.5–3 | 1956 | +0.03% (55%) | +0.09% (54%) | +0.07% (53%) | +0.15% (53%) | +0.37% (53%) |
+| \|z\| ≥ 3 | 823 | +0.03% (53%) | +0.03% (53%) | +0.03% (53%) | +0.03% (52%) | +0.05% (49%) |
+| 1 name entering that hour | 3087 | +0.05% (54%) | +0.04% (53%) | +0.05% (52%) | +0.15% (52%) | +0.23% (51%) |
+| 2–3 names | 2826 | +0.01% (54%) | +0.05% (53%) | +0.03% (53%) | +0.03% (50%) | +0.30% (51%) |
+| ≥ 4 names (market-wide shock) | 5133 | +0.00% (54%) | +0.07% (53%) | +0.13% (54%) | +0.15% (51%) | +0.35% (53%) |
+
+### Regimes (baseline, daily)
+
+| regime | days | mean daily PnL | Sharpe 0 bps | Sharpe 2 bps | day hit |
+|---|---|---|---|---|---|
+| BTC up days | 402 | +0.160% | 2.29 | 0.26 | 53% |
+| BTC down days | 397 | +0.174% | 2.47 | 0.42 | 52% |
+| \|BTC daily\| ≥ 3% | 122 | +0.348% | 3.85 | 2.31 | 53% |
+| \|BTC daily\| < 3% | 677 | +0.134% | 2.04 | -0.14 | 52% |
+| dispersion low / mid / high tercile | 267 / 266 / 266 | +0.19% / +0.10% / +0.22% | 3.03 / 1.52 / 2.61 | 0.78 / -0.78 / 0.88 | |
+| days with ≥ 4 simultaneous entries | 423 | +0.174% | 2.22 | -0.25 | 58% |
+| other days | 376 | +0.158% | 2.67 | 1.23 | 47% |
+
+### Concentration and drawdowns
+
+- Top-5 names (ENA 22%, WLD 17%, ZRO 12%, MON 9%, HYPE 8%) = 69% of PnL; the best 1% of
+  bars (192 hours) = 204% of PnL; 9 of 30 names lose; book empty 78% of hours; bar hit rate 54%.
+- Drawdowns: 14.7% 2025-12-07 → 2026-03-28 (111 days down, recovered 2026-05-20, BTC -30%
+  over the fall); 12.8% 2025-09-09 → 2025-10-08 (BTC +9%); 8.9% 2025-07-25 → 2025-08-18.
+
+### Findings
+
+- Window 48h and residual weighting are the load-bearing choices; 24h/96h windows and slope or
+  sign weighting all lose 0.5-1.5 Sharpe.
+- Latency is the main operational risk: one bar late halves the Sharpe and turns 2 bps
+  negative; on the 5m panel a 5-minute fill keeps 4.3 (1.5 at 2 bps), 15 minutes 3.7 (0.8).
+- |z| 2-3 shocks revert (+0.3-0.4% over 24h); |z| ≥ 3 do not (+0.05%). This explains the z
+  ladder: raising the threshold past 2.5 removes the reverting trades and keeps the ones that
+  do not.
+- Market-wide shocks (≥ 4 names entering in the same hour, 46% of entries) revert on average
+  like idiosyncratic ones (+0.35% at 24h); 2026-11-27 was one bad instance, not a rule. The cost
+  of such days is the problem: the book fills and empties at once, so after 2 bps those days
+  are negative (-0.25) while other days stay at 1.23.
+- Big-BTC days (|daily| ≥ 3%) carry the strategy: Sharpe 3.85 (2.31 at 2 bps) vs 2.04 (-0.14)
+  on quiet days; direction of BTC does not matter.
+- Dynamic top-10/20 universes raise margin to 2.9-3.6 bps and after-cost Sharpe to 0.8-1.1;
+  static membership is much worse (1.2). Follow the liquidity ranking.
+- PnL is extremely concentrated (best 1% of bars > 100% of PnL) and the book is empty most of
+  the time, so this is a sleeve to combine with other strategies, not a standalone book.
