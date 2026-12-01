@@ -44,6 +44,7 @@ quantTrading/
 │       └── alphas.example.txt       # sample alphas for `wq-bt batch`
 ├── research/                        # alpha notes (signal, settings, results, how to reproduce)
 ├── tools/wq-report/build.py         # standard comparison page from `wq-bt run --out` dirs (see .claude/skills/wq-report)
+├── tools/wq-report/combine.py       # net several run dirs into one combined-book run dir (allocation-weighted)
 ├── tools/go-signer-check/           # Go program verifying Rust signatures with lighter-go
 ├── .claude/skills/wq-report/        # skill: build + publish the standard backtest chart page
 ├── .claude/strategy-session.md      # how to spin up a per-strategy analysis session (prompt template)
