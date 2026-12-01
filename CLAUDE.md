@@ -46,6 +46,7 @@ quantTrading/
 ├── tools/wq-report/build.py         # standard comparison page from `wq-bt run --out` dirs (see .claude/skills/wq-report)
 ├── tools/go-signer-check/           # Go program verifying Rust signatures with lighter-go
 ├── .claude/skills/wq-report/        # skill: build + publish the standard backtest chart page
+├── .claude/strategy-session.md      # how to spin up a per-strategy analysis session (prompt template)
 ├── .env.example                     # LIGHTER_ACCOUNT_INDEX / LIGHTER_API_KEY_INDEX / LIGHTER_API_KEY_PRIVATE
 └── CLAUDE.md
 ```
@@ -66,6 +67,9 @@ quantTrading/
   (`claude/analysis-rev1h`, `claude/analysis-resid24`, `claude/analysis-trend48`,
   `claude/analysis-shock`): own the matching `research/*.md` note and its artifacts. They do not
   change engine code or shared tooling; engine requests go to the integration session.
+- **New strategy:** when the user wants to build one, the integration session first listens to
+  the idea, then creates a dedicated session named after it (title, branch, note) using the
+  template in `.claude/strategy-session.md`. The analysis happens in that session.
 
 ## Conventions
 
