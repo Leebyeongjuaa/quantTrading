@@ -186,8 +186,10 @@ td.pos { color: var(--pos); }
   __NOTES__
 </main>
 <script>
-const fmtPct = (v, d = 2) => (v > 0 ? '+' : '') + v.toFixed(d) + '%';
-const fmtP = (v, d = 1) => v.toFixed(d) + '%';
+const num = (v) => (typeof v === 'number' && Number.isFinite(v)) ? v : 0;
+const fmtPct = (v, d = 2) => Number.isFinite(v) ? (v > 0 ? '+' : '') + v.toFixed(d) + '%' : '–';
+const fmtP = (v, d = 1) => Number.isFinite(v) ? v.toFixed(d) + '%' : '–';
+const fmtN = (v, d = 2) => Number.isFinite(v) ? v.toFixed(d) : '–';
 const fmtDay = ms => { const d = new Date(ms); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`; };
 const svgEl = (tag, attrs = {}) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 const txt = (tag, cls, s) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = s; return e; };
@@ -257,8 +259,8 @@ function render(DATA) {
     const t = document.createElement('div'); t.className = 'tile';
     const name = txt('div', 'name', ''); const key = document.createElement('i'); key.className = 'key'; key.style.background = s.color; name.append(key, txt('span', '', s.name));
     const meta = txt('div', 'meta', ''); const add = (k, v) => { const b = txt('span', '', k + ' '); b.append(txt('b', '', v)); meta.append(b); };
-    add('연수익', fmtPct(m.annual_return * 100)); add('margin', m.margin_bps.toFixed(2) + ' bps'); add('turn/d', fmtP(m.turnover_daily * 100, 0)); add('승률', fmtP(d.win_ratio_bars * 100)); add('평균 노출', fmtP(m.avg_gross / book * 100, 0));
-    t.append(name, txt('div', 'value', 'Sharpe ' + m.sharpe.toFixed(2)), meta); tiles.append(t);
+    add('연수익', fmtPct(m.annual_return * 100)); add('margin', fmtN(m.margin_bps) + ' bps'); add('turn/d', fmtP(m.turnover_daily * 100, 0)); add('승률', fmtP(d.win_ratio_bars * 100)); add('평균 노출', fmtP(m.avg_gross / book * 100, 0));
+    t.append(name, txt('div', 'value', 'Sharpe ' + fmtN(m.sharpe)), meta); tiles.append(t);
   }
   const col = (s, i) => ({ s, xs: DATA.runs[s.id].daily.map(r => r[0]), ys: DATA.runs[s.id].daily.map(r => r[i]) });
   const L = i => SERIES.map(s => col(s, i));
@@ -301,7 +303,7 @@ function render(DATA) {
         const rec = DATA.runs[s.id].symbols[name]; if (!rec) return;
         const v = rec.total; const x = X(Math.min(0, v)), wdt = Math.max(Math.abs(X(v) - X(0)), 0.5); const y = y0 + 5 + si * 6;
         const rect = svgEl('rect', { x, y, width: wdt, height: 4, rx: 2, fill: s.color, class: 'sbar', tabindex: 0 });
-        const show = () => { tip.replaceChildren(txt('div', 't', name)); const row = txt('div', 'r', ''); const k = txt('span', 'k', ''); const sw = document.createElement('i'); sw.className = 'key'; sw.style.background = s.color; k.append(sw, txt('span', '', s.name)); row.append(k, txt('b', '', `${fmtPct(v)}  ·  |w| ${rec.avg_abs_w.toFixed(1)}%`)); tip.append(row); tip.hidden = false; const r = svg.getBoundingClientRect(); tip.style.left = Math.min((X(Math.max(v, 0)) / W) * r.width + 12, r.width - 220) + 'px'; tip.style.top = ((y / H) * r.height - 40) + 'px'; };
+        const show = () => { tip.replaceChildren(txt('div', 't', name)); const row = txt('div', 'r', ''); const k = txt('span', 'k', ''); const sw = document.createElement('i'); sw.className = 'key'; sw.style.background = s.color; k.append(sw, txt('span', '', s.name)); row.append(k, txt('b', '', `${fmtPct(v)}  ·  |w| ${fmtN(rec.avg_abs_w, 1)}%`)); tip.append(row); tip.hidden = false; const r = svg.getBoundingClientRect(); tip.style.left = Math.min((X(Math.max(v, 0)) / W) * r.width + 12, r.width - 220) + 'px'; tip.style.top = ((y / H) * r.height - 40) + 'px'; };
         rect.addEventListener('pointerenter', show); rect.addEventListener('focus', show); rect.addEventListener('pointerleave', () => { tip.hidden = true; }); rect.addEventListener('blur', () => { tip.hidden = true; });
         svg.append(rect);
       });
@@ -330,7 +332,7 @@ function render(DATA) {
     const d = DATA.runs[s.id], m = d.summary; const tr = document.createElement('tr');
     const first = txt('td', '', ''); const sw = document.createElement('i'); sw.className = 'key'; sw.style.background = s.color; sw.style.marginRight = '8px'; sw.style.verticalAlign = 'middle'; first.append(sw, txt('span', '', s.name)); tr.append(first);
     const cell = (v, cls) => tr.append(txt('td', cls || '', v));
-    cell(m.sharpe.toFixed(2), m.sharpe < 0 ? 'neg' : ''); cell(fmtPct(m.annual_return * 100), m.annual_return < 0 ? 'neg' : 'pos'); cell(fmtP(m.turnover_daily * 100, 0)); cell(m.fitness.toFixed(2)); cell(m.margin_bps.toFixed(2)); cell(fmtP(m.max_drawdown_pct)); cell(m.mean_ic.toFixed(3)); cell(fmtP(d.win_ratio_bars * 100)); cell(fmtP(m.avg_gross / book * 100, 0)); cell(fmtPct(m.avg_net / book * 100, 1));
+    cell(fmtN(m.sharpe), m.sharpe < 0 ? 'neg' : ''); cell(fmtPct(m.annual_return * 100), m.annual_return < 0 ? 'neg' : 'pos'); cell(fmtP(m.turnover_daily * 100, 0)); cell(fmtN(m.fitness)); cell(fmtN(m.margin_bps)); cell(fmtP(m.max_drawdown_pct)); cell(fmtN(m.mean_ic, 3)); cell(fmtP(d.win_ratio_bars * 100)); cell(fmtP(m.avg_gross / book * 100, 0)); cell(fmtPct(m.avg_net / book * 100, 1));
     tb.append(tr);
   }
   t.append(tb);
