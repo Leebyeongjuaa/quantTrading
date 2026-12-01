@@ -90,6 +90,41 @@ Netting: combined turnover is only 2-9% below the allocation-weighted sum of the
   is the main reassurance. 5m-panel latency effects (resid24 degrades with 15-min fills, shock2
   with any delay) are not in these numbers.
 
+## Best-at-1 bp variants (second page)
+
+Artifact: https://claude.ai/artifact/7D3pCaYLH9fNHHA9dHPCZg
+
+Instead of the baseline variants, pick per strategy the variant with the highest daily Sharpe
+after 1 bp one-way cost on the 1h panel (5m-panel runs excluded, different period):
+
+| strategy | pick | Sh 0 | Sh 1 | Sh 2 | turnover/day | margin | max DD |
+|---|---|---|---|---|---|---|---|
+| 1h reversal | lookback 2h `-ts_returns(close, 2)` | 6.41 | 3.24 | 0.04 | 2371% | 2.01 | 19% |
+| 24h residual | baseline | 4.43 | 2.72 | 1.00 | 1301% | 2.58 | 22% |
+| 48h trend | universe 10 static, R² ≥ 0.3, directional | 2.09 | 1.93 | 1.77 | 328% | 13.2 | 36% |
+| counter-trend shock | directional 24h z ≥ 2 | 3.07 | 2.31 | 1.55 | 1244% | 4.05 | 41% |
+
+Daily PnL correlation: rev1h-2h vs resid24 0.61; everything else 0.3 or below (trend48-u10 vs
+rev1h -0.10).
+
+| mix | alloc | Sh 0 | Sh 1 | Sh 2 | ann ret | max DD | turnover/day | avg abs net | yearly Sh @1 bp |
+|---|---|---|---|---|---|---|---|---|---|
+| 4-way inv-vol (on 1 bp PnL) | .36/.35/.13/.16 | 6.35 | 4.24 | 2.12 | 155% | 17% | 1418% | 15% | 5.1 / 3.8 / 4.6 |
+| 4-way equal | .25 each | 5.34 | 3.87 | 2.40 | 159% | 18% | 1200% | 25% | 6.2 / 3.1 / 4.1 |
+| 3-way (no rev1h) inv-vol | .55/.20/.25 | 4.91 | 3.62 | 2.31 | 145% | 18% | 1051% | 22% | 4.6 / 3.0 / 4.1 |
+| 3-way (no rev1h) equal | .33 each | 4.21 | 3.29 | 2.37 | 154% | 22% | 920% | 34% | 5.5 / 2.5 / 3.6 |
+
+- At 1 bp the 4-way inverse-vol mix (4.24) beats the best single (3.24) by one Sharpe point and
+  the baseline-variant 3-way mix (2.86) by 1.4; every year is above 3.8.
+- Above about 1.5 bps drop rev1h: the 3-way mixes hold 2.3-2.4 at 2 bps while the 4-way falls
+  to 2.1-2.4 and rev1h-2h itself is 0.04.
+- Two of the picks are thin: trend48 universe-10 static holds ten names (selection luck, flagged
+  low confidence in `trend-48h.md`) and shock dir24 averages 0.4 names with a 41% drawdown. Both
+  are directional, so the mixed book carries 15-34% average absolute net exposure. For a neutral
+  book use the baseline-variant mix above.
+- Variant choice and allocation are both in-sample; the equal-weight mix (3.87) is the sanity
+  check.
+
 ## Open items
 
 1. Dispersion-aware sizing: scale resid24's allocation down on high-dispersion days and
