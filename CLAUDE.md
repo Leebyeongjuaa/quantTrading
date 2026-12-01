@@ -57,6 +57,16 @@ quantTrading/
 - **Push:** Always use `git push -u origin <branch-name>`.
 - **Checks before committing:** `cargo fmt --all`, `cargo clippy --workspace`, `cargo test --workspace`.
 
+## Session roles
+
+- **Integration session** (branch `claude/tender-cerf-4fnbk0`): strategy combination, the live
+  trading engine (`lighter-engine`), the backtest engines (`wq-backtest`, `statarb-backtest`),
+  shared tooling (`tools/wq-report`, skills). Merges the per-strategy branches.
+- **Per-strategy analysis sessions**, one per strategy, each on its own branch
+  (`claude/analysis-rev1h`, `claude/analysis-resid24`, `claude/analysis-trend48`,
+  `claude/analysis-shock`): own the matching `research/*.md` note and its artifacts. They do not
+  change engine code or shared tooling; engine requests go to the integration session.
+
 ## Conventions
 
 - Keep code simple and avoid over-engineering.
