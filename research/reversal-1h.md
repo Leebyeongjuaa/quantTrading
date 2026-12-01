@@ -1,6 +1,6 @@
 # Alpha note: 1h cross-sectional reversal (`-returns`)
 
-Status: research, not tradeable as a taker. Last updated 2026-11-25.
+Status: research, not tradeable as a taker. Last updated 2026-12-01.
 
 ## Signal
 
@@ -133,8 +133,98 @@ mean |alpha − alpha at the last trade| over the significant names is below δ)
 - Break-even cost moves from 1.5 to about 2.3 bps (26 months) / 3.2 bps (recent 180 days).
   Still below a taker's cost on the alt names that produce the PnL.
 
+## Deep-dive artifact (added 2026-12-01)
+
+https://claude.ai/artifact/3GAxD5VjsbE9ogc12v5QFz — one page: intro card (intent / where it
+works / where it fails), six chart series (baseline, 2h lookback, per-name θ 0.25% + δ 1%,
+portfolio θ 1% + δ 1%, smooth 8h, delay 1) and the sweep tables below. Rebuild with the
+`--table` option of `tools/wq-report/build.py`.
+
+Sharpe in these tables is daily-aggregated (√365); the backtester's bar-level Sharpe is about 5%
+lower (6.24 vs 5.93 for the baseline). After-cost columns subtract bar turnover × bps.
+
+Lookback `-ts_returns(close, k)` (1h panel, delay 0, neutral):
+
+| k | Sharpe 0 / 1 / 2 bps | annual ret | turnover/day | margin | max DD |
+|---|---|---|---|---|---|
+| 1 (baseline) | 6.24 / 2.00 / -2.29 | +180% | 3354% | 1.47 | 19% |
+| 2 | 6.41 / 3.24 / 0.04 | +174% | 2371% | 2.01 | 19% |
+| 3 | 5.26 / 2.72 / 0.15 | +147% | 1952% | 2.06 | 17% |
+| 6 | 2.85 / 0.98 / -0.91 | +77% | 1390% | 1.52 | 19% |
+| 12 | 2.74 / 1.43 / 0.11 | +75% | 985% | 2.08 | 18% |
+
+Delay and universe size:
+
+| setting | Sharpe 0 / 2 bps | annual ret | turnover/day | margin | max DD | names L/S |
+|---|---|---|---|---|---|---|
+| delay 0, 30 names | 6.24 / -2.29 | +180% | 3354% | 1.47 | 19% | 14.8 / 13.7 |
+| delay 1 | 2.44 / -6.65 | +66% | 3354% | 0.54 | 24% | 14.8 / 13.7 |
+| universe 20 dynamic / static | 4.88 / 4.59 | +144% / +113% | 3261% | 1.21 / 0.95 | 28% / 25% | 10.4 / 9.6 |
+| universe 10 dynamic / static | 2.97 / 2.81 | +86% / +66% | 2484% | 0.95 / 0.73 | 27% / 24% | 5.1 / 4.9 |
+
+Noise floor θ × change gate δ, portfolio scope (mean |alpha| over the universe):
+
+| θ / δ | Sharpe 0 / 1 / 2 bps | turnover/day | margin | max DD |
+|---|---|---|---|---|
+| 0 / 0 | 6.24 / 2.00 / -2.29 | 3354% | 1.47 | 19% |
+| 0 / 0.5% | 5.50 / 1.85 / -1.86 | 2878% | 1.50 | 18% |
+| 0 / 1% | 2.79 / 1.19 / -0.45 | 1236% | 1.73 | 24% |
+| 0.5% / 0 | 3.74 / 1.44 / -0.88 | 1850% | 1.62 | 20% |
+| 0.5% / 0.5% | 3.83 / 1.63 / -0.60 | 1781% | 1.73 | 19% |
+| 1% / 0 | 1.77 / 1.17 / 0.57 | 495% | 2.93 | 22% |
+| 1% / 1% | 1.77 / 1.30 / 0.83 | 396% | 3.72 | 23% |
+| smooth 8h | 3.98 / 2.23 / 0.48 | 413% | 2.28 | 5% (gross 32%) |
+
+Same, instrument scope (per-name |alpha| < θ keeps the previous weight):
+
+| θ / δ | Sharpe 0 / 1 / 2 bps | turnover/day | margin | max DD |
+|---|---|---|---|---|
+| 0.25% / 1% | 4.72 / 2.69 / 0.64 | 1374% | 2.31 | 15% |
+| 0.5% / 0 | 4.24 / 2.10 / -0.06 | 1447% | 1.97 | 21% |
+| 0.5% / 1% | 3.55 / 1.76 / -0.05 | 1189% | 1.97 | 17% |
+| 1% / 0 | 2.34 / 1.31 / 0.28 | 675% | 2.27 | 15% |
+| 1% / 1% | 2.34 / 1.38 / 0.42 | 613% | 2.44 | 14% |
+| 2% / 0 | 0.52 / 0.21 / -0.10 | 183% | 1.68 | 29% |
+
+Regime split (baseline, daily, 800 days):
+
+| bucket | days | mean daily PnL | Sharpe 0 bps | Sharpe 2 bps | daily hit rate |
+|---|---|---|---|---|---|
+| all | 800 | +0.49% | 6.26 | -2.28 | 65% |
+| BTC up days | 403 | +0.51% | 6.51 | -2.11 | 63% |
+| BTC down days | 397 | +0.48% | 6.00 | -2.44 | 66% |
+| BTC > +2% | 115 | +0.47% | 5.13 | -2.19 | 62% |
+| BTC < -2% | 118 | +0.36% | 4.41 | -3.77 | 62% |
+| dispersion bottom third (std ≤ 2.6%) | 267 | +0.76% | 12.14 | 1.40 | 77% |
+| dispersion middle third | 266 | +0.52% | 7.14 | -2.09 | 64% |
+| dispersion top third (std > 3.6%) | 267 | +0.20% | 2.06 | -4.99 | 54% |
+
+Concentration (baseline): top 5 names (MON, ZRO, XMR, PUMP, HYPE) = 49% of PnL, top 10 = 76%,
+BTC / ETH / SOL = +0.6 / +0.9 / +1.8%, 4 of 30 names lose (ARB, WLD, BNB, UNI). Best 1% of
+bars = 57% of PnL, worst 1% = -59%. Bar hit rate 54%, daily 65%. Avg gross 100%, net +2.3%.
+
+Drawdowns (baseline, 0 bps): 17.9% 2024-11-20 → 12-03 → 12-19 (BTC +1.7% over the fall);
+17.0% 2026-02-09 → 03-05 → 04-13 (24 days down, 63 to recover; BTC +1.1%); 6.9% 2025-10-02 →
+10-10 → 10-16 (BTC -6.3%).
+
+Findings:
+
+- A 2h lookback beats 1h on every axis (Sharpe 6.41 vs 6.24, turnover 2371% vs 3354%, margin
+  2.01 vs 1.47 bps, 2 bps Sharpe +0.04 vs -2.29). Longer than 3h halves the signal.
+- Per-name noise floors dominate portfolio-mean floors at equal turnover (θ 0.25% + δ 1%:
+  4.72 vs 2.79 at ~1370%/day). The portfolio mean cannot tell quiet names from loud ones.
+- Nothing clears 2 bps with Sharpe above 1: per-name θ 0.25% + δ 1% 0.64, portfolio θ 1% +
+  δ 1% 0.83 (396%/day), smooth 8h 0.48. Conclusion unchanged: maker-only.
+- Edge is independent of BTC direction (corr 0.01) but strongly dependent on cross-sectional
+  dispersion: calm days Sharpe 12, noisy days 2 and negative after costs. Big moves are
+  information, not overreaction. Both large drawdowns happened with BTC flat.
+- Tail-dependent: the best 1% of bars carry 57% of the PnL. Missing those fills (which are the
+  moments the book is widest) invalidates the average margin.
+- Open item added: scale exposure by the previous day's dispersion (low → full, high → reduced).
+
 ## Artifacts
 
+- Deep-dive (sweeps, regime, concentration, drawdowns): https://claude.ai/artifact/3GAxD5VjsbE9ogc12v5QFz
 - Gate comparison, 1h panel (decay-4 era): https://claude.ai/artifact/GxAnRXwTUhuTA8rivmXRFn
 - Latency test, 5m panel with hourly rebalance: https://claude.ai/artifact/4UGt1Qg18FequA6jXw4pTT
 - Successor strategy (24h trend residual): `reversal-24h-trend.md`
@@ -144,6 +234,7 @@ mean |alpha − alpha at the last trade| over the significant names is below δ)
 1. Maker execution model (resting limit orders, fill probability), which is the only path left.
 2. Wider universe (50) with liquidity-dependent costs.
 3. Re-neutralization step after truncation / gating.
+4. Dispersion-scaled exposure (previous day's cross-sectional return std).
 
 ## Reproduce
 

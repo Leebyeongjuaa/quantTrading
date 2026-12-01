@@ -48,7 +48,8 @@ new page takes minutes, not an hour.
    / where it fails) so a reader who has not followed the conversation understands the page.
 
    `--table` is repeatable and renders a CSV (first row = header) as a card after the monthly
-   table. Use it for parameter sweeps, regime splits and drawdown episodes instead of adding
+   table. The argument is split on `|`, so titles and captions cannot contain a pipe (write
+   abs(x) instead of |x|). Use it for parameter sweeps, regime splits and drawdown episodes instead of adding
    more chart series; keep the chart series to the baseline plus the 2-4 most informative variants.
 
    The first series gets palette slot 1 (blue), the second orange, then aqua, yellow; keep the
