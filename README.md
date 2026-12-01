@@ -14,7 +14,7 @@ Restore into a checkout of a code branch:
 git fetch origin data
 git checkout origin/data -- data
 gunzip -r data
-git reset -q data      # keep data/ untracked (it is git-ignored on code branches)
+git reset -q -- data   # keep data/ untracked (it is git-ignored on code branches)
 ```
 
 Refresh: re-run `lighter-cli candles-universe ...` (see `.claude/strategy-session.md`), gzip the
