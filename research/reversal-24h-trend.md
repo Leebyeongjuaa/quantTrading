@@ -1,6 +1,6 @@
 # Alpha note: reversal to the 24h linear trend (`-ts_resid(log(close), 24)`)
 
-Status: research. Last updated 2026-11-26. Successor to `reversal-1h.md`.
+Status: research. Last updated 2026-12-02. Successor to `reversal-1h.md`.
 
 ## Signal
 
@@ -43,6 +43,35 @@ Median |residual| is 0.69% (p25 0.30%, p75 1.38%).
 
 The change floor δ = 1% does more than the noise floor here (the residual already suppresses
 small moves). Break-even one-way cost: 2.6 bps unfiltered, 3.5-3.7 bps with δ 1%.
+
+## Slope-conditioned variants (negative result, 2026-12-02)
+
+Question: does the sign of the 24h trend slope (`ts_slope(log(close), 24)`) relative to the
+residual sign carry information, e.g. is a pullback inside an uptrend a stronger long than an
+undershoot inside a downtrend? Baseline PnL split by quadrant (1h panel, delay 0):
+
+| state | gross share | PnL share | PnL per $ held (bps/bar) |
+|---|---|---|---|
+| uptrend, below line (long) | 30% | 29% | 1.38 |
+| downtrend, above line (short) | 28% | 38% | 1.93 |
+| uptrend, above line (short) | 21% | 3% | 0.23 |
+| downtrend, below line (long) | 20% | 30% | 2.13 |
+
+The trend-consistent pullback is not the strong quadrant; the only weak one is shorting names
+above a rising line, and that quadrant is unstable by year (-3.2 / +1.4 / +0.1 bps in
+2024 / 2025 / 2026). Re-weighting on it does not help (daily Sharpe at 0 / 1 / 2 bps):
+
+| variant | 0 bps | 1 bps | 2 bps | turnover/day |
+|---|---|---|---|---|
+| baseline | 4.49 | 2.78 | 1.05 | 1302% |
+| trend-consistent quadrants x1.5 | 4.13 | 2.42 | 0.70 | 1295% |
+| trend-consistent only (`keep_if`) | 1.73 | -0.31 | -2.36 | 1966% |
+| uptrend-overshoot short x0.5 | 4.32 | 2.57 | 0.80 | 1302% |
+| uptrend-overshoot short dropped | 3.51 | 1.54 | -0.43 | 1547% |
+| downtrend names x1.5 | 4.61 | 2.82 | 1.01 | 1331% |
+
+Keep the symmetric residual. Dropping or down-weighting a quadrant narrows the book and adds
+turnover whenever a name changes state, which costs more than the weak quadrant loses.
 
 ## Artifact
 
