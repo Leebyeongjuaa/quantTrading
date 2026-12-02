@@ -1,6 +1,6 @@
 # Alpha note: MA cross (golden / dead cross)
 
-Status: research, first pass. Last updated 2026-12-01. Session branch `claude/analysis-ma-cross`.
+Status: research, two passes (cross variants, smoothing). Last updated 2026-12-02. Session branch `claude/analysis-ma-cross`.
 
 ## Idea (user)
 
@@ -171,9 +171,100 @@ Directional (selected):
   PnL with other slow signals; long/short leg split, per-name concentration and drawdown
   episodes are not yet examined.
 
+## Smoothing pass (2026-12-02)
+
+User asked for more smoothing after the first pass. Six axes on S/L = 12/48, 24/96, 12/336:
+signal decay (`--decay 24/72/168`), WMA / EMA instead of SMA, position smoothing
+(`--smooth 24/72`), variant C = `sign(s) * ts_decay_linear(cross, H)` (weight largest right
+after the cross, linear fade over H bars), dead-zone on B (`abs(z) > 0.1/0.25`), and crossing a
+24-bar-averaged z instead of the raw gap.
+
+Market neutral:
+
+| S/L | 스무딩 | Sharpe 0bp | Sharpe 2bp | 연수익 % | turn/일 % | margin bps | MDD % | 평균 총노출 % | 연도별 Sharpe 24/25/26 |
+|---|---|---|---|---|---|---|---|---|---|
+| 12/48 | 기준 A z (스무딩 없음) | 1.7 | 1.07 | 44.7 | 236.0 | 5.18 | 27.0 | 100.0 | 2.40 / 2.40 / 0.49 |
+| 12/48 | 신호 감쇠 decay 24봉 | 1.84 | 1.49 | 48.7 | 153.0 | 8.74 | 32.0 | 100.0 | 2.93 / 2.46 / 0.59 |
+| 12/48 | 신호 감쇠 decay 72봉 | 1.17 | 0.95 | 29.3 | 90.0 | 8.93 | 33.0 | 100.0 | 2.45 / 1.01 / 0.95 |
+| 12/48 | 신호 감쇠 decay 168봉 | 1.22 | 1.07 | 29.5 | 57.0 | 14.27 | 41.0 | 100.0 | 1.91 / 0.39 / 1.99 |
+| 12/48 | 선형가중 이평(WMA)으로 교체 | 1.46 | 0.63 | 38.3 | 302.0 | 3.48 | 20.0 | 100.0 | 2.73 / 1.99 / 0.27 |
+| 12/48 | EMA(factor 0.97)로 교체 | 1.59 | 0.88 | 41.8 | 263.0 | 4.35 | 23.0 | 100.0 | 2.33 / 2.16 / 0.52 |
+| 12/48 | 포지션 스무딩 24봉 | 1.13 | 0.81 | 27.4 | 118.0 | 6.32 | 31.0 | 86.0 | 3.02 / 1.18 / 0.38 |
+| 12/48 | C: sign × 교차 후 선형 감쇠 48봉 | 1.59 | 0.41 | 40.7 | 420.0 | 2.65 | 26.0 | 100.0 | 2.15 / 2.23 / 0.50 |
+| 12/48 | C: sign × 교차 후 선형 감쇠 96봉 | 2.07 | 0.94 | 48.0 | 365.0 | 3.59 | 23.0 | 100.0 | 2.95 / 2.57 / 1.14 |
+| 12/48 | C: sign × 교차 후 선형 감쇠 336봉 | 1.84 | 0.8 | 42.2 | 329.0 | 3.51 | 24.0 | 100.0 | 3.68 / 2.47 / 0.48 |
+| 12/48 | 교차 후 비중 증가(ramp) 96봉 | 1.01 | 0.45 | 28.9 | 232.0 | 3.41 | 33.0 | 99.0 | -1.80 / 1.38 / 1.53 |
+| 12/48 | B H48 + 데드존 abs(z) > 0.1 | 1.16 | 0.43 | 45.0 | 386.0 | 3.19 | 52.0 | 89.0 | 2.02 / 1.93 / -0.19 |
+| 12/48 | z를 24봉 평균한 뒤 교차, H48 | 1.62 | 1.13 | 62.6 | 281.0 | 6.11 | 32.0 | 86.0 | 1.70 / 1.59 / 1.65 |
+| 12/48 | z를 24봉 평균한 뒤 sign | 1.15 | 0.76 | 38.4 | 204.0 | 5.14 | 24.0 | 95.0 | 2.51 / 0.94 / 0.94 |
+| 24/96 | 기준 A z (스무딩 없음) | 1.28 | 1.07 | 36.0 | 116.0 | 8.5 | 29.0 | 100.0 | 2.71 / 1.28 / 0.82 |
+| 24/96 | 신호 감쇠 decay 24봉 | 0.92 | 0.71 | 25.0 | 93.0 | 7.41 | 33.0 | 100.0 | 2.85 / 0.35 / 1.13 |
+| 24/96 | 신호 감쇠 decay 72봉 | 0.88 | 0.7 | 22.8 | 63.0 | 9.98 | 37.0 | 100.0 | 1.88 / -0.08 / 1.88 |
+| 24/96 | 신호 감쇠 decay 168봉 | 1.29 | 1.18 | 33.6 | 40.0 | 22.99 | 34.0 | 100.0 | 2.18 / 0.30 / 2.41 |
+| 24/96 | 선형가중 이평(WMA)으로 교체 | 1.79 | 1.43 | 47.4 | 150.0 | 8.63 | 29.0 | 100.0 | 2.96 / 2.06 / 1.05 |
+| 24/96 | EMA(factor 0.97)로 교체 | 1.71 | 1.36 | 45.0 | 146.0 | 8.46 | 33.0 | 100.0 | 2.49 / 2.20 / 0.79 |
+| 24/96 | 포지션 스무딩 24봉 | 1.03 | 0.83 | 27.9 | 82.0 | 9.27 | 31.0 | 95.0 | 2.29 / 0.62 / 1.31 |
+| 24/96 | C: sign × 교차 후 선형 감쇠 48봉 | 2.29 | 1.61 | 63.4 | 277.0 | 6.26 | 20.0 | 100.0 | 3.19 / 1.70 / 2.78 |
+| 24/96 | C: sign × 교차 후 선형 감쇠 96봉 | 2.12 | 1.53 | 50.9 | 224.0 | 6.22 | 14.0 | 100.0 | 3.31 / 2.24 / 1.51 |
+| 24/96 | C: sign × 교차 후 선형 감쇠 336봉 | 2.0 | 1.48 | 46.8 | 183.0 | 7.0 | 16.0 | 100.0 | 4.66 / 1.50 / 1.72 |
+| 24/96 | 교차 후 비중 증가(ramp) 96봉 | 1.17 | 0.69 | 30.1 | 179.0 | 4.61 | 30.0 | 100.0 | 0.28 / 1.55 / 1.06 |
+| 24/96 | B H48 + 데드존 abs(z) > 0.1 | 1.86 | 1.38 | 70.4 | 268.0 | 7.2 | 30.0 | 72.0 | 3.96 / 1.26 / 1.95 |
+| 24/96 | z를 24봉 평균한 뒤 교차, H48 | 0.04 | -0.43 | 1.3 | 225.0 | 0.16 | 53.0 | 71.0 | 2.41 / 0.63 / -1.48 |
+| 24/96 | z를 24봉 평균한 뒤 sign | 0.09 | -0.18 | 3.3 | 129.0 | 0.69 | 44.0 | 95.0 | 2.23 / -0.55 / 0.20 |
+| 12/336 | 기준 A z (스무딩 없음) | 2.48 | 2.29 | 65.6 | 78.0 | 22.97 | 22.0 | 100.0 | 4.60 / 1.98 / 2.46 |
+| 12/336 | 신호 감쇠 decay 24봉 | 2.42 | 2.31 | 63.0 | 55.0 | 31.28 | 20.0 | 100.0 | 4.56 / 1.64 / 2.74 |
+| 12/336 | 신호 감쇠 decay 72봉 | 2.05 | 1.94 | 52.7 | 35.0 | 40.73 | 23.0 | 100.0 | 3.97 / 0.99 / 2.81 |
+| 12/336 | 신호 감쇠 decay 168봉 | 1.84 | 1.74 | 46.8 | 24.0 | 54.11 | 28.0 | 100.0 | 3.31 / 0.83 / 2.67 |
+| 12/336 | 선형가중 이평(WMA)으로 교체 | 2.45 | 2.18 | 64.3 | 106.0 | 16.66 | 24.0 | 100.0 | 4.13 / 2.37 / 2.04 |
+| 12/336 | EMA(factor 0.97)로 교체 | 2.18 | 1.7 | 56.5 | 167.0 | 9.26 | 24.0 | 100.0 | 1.75 / 2.81 / 1.55 |
+| 12/336 | 포지션 스무딩 24봉 | 2.35 | 2.23 | 61.0 | 49.0 | 34.05 | 20.0 | 98.0 | 4.55 / 1.57 / 2.75 |
+| 12/336 | C: sign × 교차 후 선형 감쇠 48봉 | 0.26 | -0.22 | 9.6 | 242.0 | 1.09 | 67.0 | 98.0 | 0.73 / 0.85 / -0.70 |
+| 12/336 | C: sign × 교차 후 선형 감쇠 96봉 | 0.83 | 0.36 | 25.6 | 191.0 | 3.66 | 58.0 | 100.0 | -0.35 / 1.26 / 0.73 |
+| 12/336 | C: sign × 교차 후 선형 감쇠 336봉 | 2.27 | 1.82 | 49.6 | 131.0 | 10.39 | 28.0 | 100.0 | 4.05 / 2.21 / 1.79 |
+| 12/336 | 교차 후 비중 증가(ramp) 96봉 | 1.31 | 1.03 | 43.4 | 133.0 | 8.92 | 28.0 | 98.0 | 2.14 / 0.67 / 1.86 |
+| 12/336 | B H48 + 데드존 abs(z) > 0.1 | 0.46 | -0.02 | 16.1 | 232.0 | 1.9 | 82.0 | 54.0 | 4.44 / 0.59 / -0.72 |
+| 12/336 | z를 24봉 평균한 뒤 교차, H48 | 0.15 | -0.17 | 5.0 | 153.0 | 0.9 | 65.0 | 48.0 | 3.48 / -0.31 / -0.13 |
+| 12/336 | z를 24봉 평균한 뒤 sign | 1.01 | 0.93 | 37.1 | 63.0 | 16.1 | 46.0 | 97.0 | 3.76 / -0.16 / 1.53 |
+| 48/H48 | 기준 B H48 (교차 후 H봉 보유) | 1.45 | 0.76 | 55.1 | 358.0 | 4.22 | 48.0 | 91.0 | 3.38 / 2.33 / -0.43 |
+| 336/H48 | 기준 B H48 (교차 후 H봉 보유) | 0.95 | 0.52 | 34.7 | 227.0 | 4.19 | 60.0 | 62.0 | 4.51 / 0.87 / 0.08 |
+| 96/H48 | 기준 B H48 (교차 후 H봉 보유) | 1.74 | 1.29 | 66.4 | 258.0 | 7.06 | 34.0 | 76.0 | 2.45 / 1.22 / 2.14 |
+
+Directional, rows with Sharpe >= 0.9 only (everything else is below):
+
+| S/L | 스무딩 | Sharpe 0bp | Sharpe 2bp | 연수익 % | turn/일 % | margin bps | MDD % | 평균 총노출 % | 연도별 Sharpe 24/25/26 |
+|---|---|---|---|---|---|---|---|---|---|
+| 12/48 | 신호 감쇠 decay 24봉 | 1.03 | 0.9 | 58.9 | 147.0 | 10.96 | 42.0 | 100.0 | 2.82 / 0.78 / 0.63 |
+| 12/48 | 교차 후 비중 증가(ramp) 96봉 | 1.02 | 0.7 | 72.8 | 321.0 | 6.21 | 67.0 | 99.0 | 2.02 / 1.60 / -0.17 |
+| 12/48 | z를 24봉 평균한 뒤 교차, H48 | 1.59 | 1.41 | 93.7 | 200.0 | 12.83 | 41.0 | 100.0 | 2.53 / 1.73 / 1.06 |
+| 12/48 | z를 24봉 평균한 뒤 sign | 0.95 | 0.9 | 50.0 | 86.0 | 15.93 | 35.0 | 100.0 | 2.25 / 0.86 / 0.54 |
+| 24/96 | B H48 + 데드존 abs(z) > 0.1 | 0.91 | 0.66 | 57.0 | 259.0 | 6.02 | 48.0 | 100.0 | 2.27 / 0.91 / 0.37 |
+| 12/336 | C: sign × 교차 후 선형 감쇠 48봉 | 1.02 | 0.8 | 72.5 | 269.0 | 7.39 | 70.0 | 98.0 | 2.52 / 1.29 / 0.25 |
+| 12/336 | C: sign × 교차 후 선형 감쇠 96봉 | 1.29 | 1.17 | 78.1 | 164.0 | 13.03 | 47.0 | 100.0 | 4.23 / 1.47 / 0.23 |
+| 336/H48 | 기준 B H48 (교차 후 H봉 보유) | 1.39 | 1.25 | 94.1 | 220.0 | 11.73 | 54.0 | 98.0 | 3.60 / 1.39 / 0.68 |
+
+Reading:
+
+- Smoothing makes the cross framing less bad but never beats the always-in A z book. The best
+  cross-based form is C (linear fade after the cross): 24/96 H48 2.29 / H96 2.12 / H168 2.02 /
+  H336 2.00, 12/336 H336 2.27. It is nearly flat in H, so the fade length (the "timing" part)
+  does not matter; replacing B's hard cut with a smooth weight is what helps. After 2 bps it is
+  1.5-1.8, versus 2.29 for A z 12/336.
+- Smoothing an already slow signal costs Sharpe: A z 12/336 with decay 24/72/168 gives 2.42 /
+  2.05 / 1.84 and position smoothing 24/72 gives 2.35 / 2.01, while turnover falls 78 → 24%/day
+  and margin rises 23 → 54 bps. Worth it only if real costs are well above 2 bps.
+- Smoothing helps the fast version: A z 12/48 with decay 24 goes 1.70 → 1.84 (2 bps: 1.07 →
+  1.49); C H168 on 12/48 reaches 2.18 but with 343%/day turnover (2 bps: 1.10).
+- SMA beats smoother averages at 12/336: WMA 2.45, EMA factor 0.97 2.18, factor 0.9 1.63 (the
+  EMA default factor 0.5 is effectively the raw close and fails everywhere).
+- Directional books do not become tradeable: every axis stays at or below 1.6, and the one
+  outlier (24-bar-averaged z cross, 12/48, 1.59) collapses at 24/96 (0.32) and 12/336 (0.77).
+- The "ramp" variant (weight growing with time since the cross) is not a clean test: it zeroes
+  names whose last cross is older than H, i.e. exactly the long steady trends, and scores -1.4
+  to 1.5. The event-study conclusion (edge grows with the gap) still stands via A z.
+
 ## Artifact
 
-https://claude.ai/artifact/QKvTBBz2o4tgeTDyq8Hrde (event study, A/B sweeps, robustness; runs
+https://claude.ai/artifact/QKvTBBz2o4tgeTDyq8Hrde (event study, A/B/C sweeps, smoothing, robustness; runs
 under the session scratchpad `runs/`).
 
 ## Reproduce
