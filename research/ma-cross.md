@@ -1,6 +1,6 @@
 # Alpha note: MA cross (golden / dead cross)
 
-Status: research, two passes (cross variants, smoothing). Last updated 2026-12-02. Session branch `claude/analysis-ma-cross`.
+Status: research, three passes (cross variants, smoothing, noise floor). Last updated 2026-12-02. Session branch `claude/analysis-ma-cross`.
 
 ## Idea (user)
 
@@ -262,9 +262,73 @@ Reading:
   names whose last cross is older than H, i.e. exactly the long steady trends, and scores -1.4
   to 1.5. The event-study conclusion (edge grows with the gap) still stands via A z.
 
+## Noise floor pass (2026-12-02)
+
+User: ignore noise-level signals. Read as: treat names whose gap z is near zero as no signal.
+Pooled |z| quantiles for 12/336: 20% 0.42, 50% 1.04, 80% 1.71 (24/96 and 12/48: 0.36 / 0.85 / 1.23).
+Seven forms: hard cut (`keep_if(z, abs(z) > k)`), soft threshold (`sign(z)(abs(z)-k)`), sign
+outside the band, cross-sectional top-50% / top-1/3 by |z|, and the engine's hold-instead-of-drop
+floors (`--min-signal` per instrument, `hump`, `--min-signal-change`).
+
+| S/L | 노이즈 처리 | Sharpe 0bp | Sharpe 2bp | 연수익 % | turn/일 % | margin bps | MDD % | 평균 총노출 % | 종목 L/S | 연도별 Sharpe 24/25/26 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 12/336 | 기준 A z (데드존 없음) | 2.48 | 2.29 | 65.6 | 78.0 | 22.97 | 22.0 | 100.0 | 12.6/15.9 | 4.60 / 1.98 / 2.46 |
+| 12/336 | 하드 컷: abs(z) <= 0.25 종목 제외 | 1.95 | 1.6 | 54.9 | 144.0 | 10.45 | 25.0 | 100.0 | 11.2/14.3 | 3.63 / 1.77 / 1.68 |
+| 12/336 | 소프트 임계: sign(z)(abs(z) - 0.25), 이하 제외 | 1.98 | 1.61 | 54.2 | 149.0 | 9.95 | 25.0 | 100.0 | 11.3/14.2 | 3.33 / 1.89 / 1.68 |
+| 12/336 | abs(z) > 0.25 종목만 sign | 1.3 | 1.13 | 50.5 | 110.0 | 12.52 | 34.0 | 95.0 | 10.5/13.5 | 3.57 / 0.70 / 1.30 |
+| 12/336 | 하드 컷: abs(z) <= 0.5 종목 제외 | 1.65 | 1.26 | 50.6 | 168.0 | 8.23 | 32.0 | 100.0 | 9.6/12.6 | 2.11 / 1.36 / 1.90 |
+| 12/336 | 소프트 임계: sign(z)(abs(z) - 0.5), 이하 제외 | 1.7 | 1.25 | 48.1 | 181.0 | 7.26 | 29.0 | 100.0 | 9.9/12.4 | 0.96 / 1.77 / 1.86 |
+| 12/336 | abs(z) > 0.5 종목만 sign | 1.19 | 0.99 | 49.5 | 126.0 | 10.74 | 39.0 | 91.0 | 8.6/11.5 | 3.88 / 0.41 / 1.32 |
+| 12/336 | 하드 컷: abs(z) <= 0.75 종목 제외 | 1.43 | 0.99 | 50.1 | 213.0 | 6.43 | 33.0 | 100.0 | 8.1/10.7 | 1.69 / 1.27 / 1.57 |
+| 12/336 | 소프트 임계: sign(z)(abs(z) - 0.75), 이하 제외 | 1.66 | 1.11 | 51.9 | 237.0 | 5.99 | 26.0 | 100.0 | 8.5/10.4 | 0.35 / 2.08 / 1.52 |
+| 12/336 | abs(z) > 0.75 종목만 sign | 0.84 | 0.6 | 36.0 | 149.0 | 6.62 | 44.0 | 85.0 | 6.5/9.3 | 3.58 / -0.21 / 1.37 |
+| 12/336 | 하드 컷: abs(z) <= 1.0 종목 제외 | 1.41 | 0.87 | 57.9 | 289.0 | 5.48 | 42.0 | 99.0 | 6.5/8.4 | 0.29 / 1.90 / 1.10 |
+| 12/336 | 소프트 임계: sign(z)(abs(z) - 1.0), 이하 제외 | 1.43 | 0.8 | 53.5 | 315.0 | 4.65 | 32.0 | 99.0 | 6.8/8.1 | -0.66 / 2.32 / 0.91 |
+| 12/336 | abs(z) > 1.0 종목만 sign | 0.93 | 0.63 | 38.4 | 175.0 | 6.0 | 30.0 | 72.0 | 4.2/6.0 | 1.33 / 0.63 / 1.20 |
+| 12/336 | 하드 컷: abs(z) <= 1.5 종목 제외 | 0.38 | -0.22 | 18.7 | 409.0 | 1.25 | 67.0 | 89.0 | 3.7/4.3 | 2.09 / 0.18 / 0.18 |
+| 12/336 | 소프트 임계: sign(z)(abs(z) - 1.5), 이하 제외 | 0.3 | -0.31 | 14.8 | 416.0 | 0.97 | 58.0 | 89.0 | 3.8/4.2 | 1.66 / 0.12 / 0.17 |
+| 12/336 | abs(z) > 1.5 종목만 sign | 0.2 | -0.12 | 6.8 | 146.0 | 1.27 | 49.0 | 40.0 | 1.4/1.9 | 3.97 / -0.01 / -0.39 |
+| 12/336 | 횡단면 abs(z) 상위 50%만 | 0.61 | 0.13 | 22.1 | 239.0 | 2.53 | 46.0 | 100.0 | 6.3/7.9 | 1.38 / 0.66 / 0.30 |
+| 12/336 | 횡단면 abs(z) 상위 1/3만 | 0.57 | 0.07 | 22.9 | 275.0 | 2.28 | 57.0 | 100.0 | 4.4/5.2 | 0.67 / 0.46 / 0.67 |
+| 12/336 | --min-signal 0.25 (조용한 종목은 보유 유지) | 2.28 | 2.0 | 58.8 | 96.0 | 16.75 | 22.0 | 100.0 | 12.6/16.0 | 3.77 / 2.05 / 2.12 |
+| 12/336 | --min-signal 0.5 (조용한 종목은 보유 유지) | 2.15 | 1.84 | 56.2 | 100.0 | 15.45 | 21.0 | 100.0 | 12.6/16.0 | 1.59 / 2.21 / 2.24 |
+| 12/336 | --min-signal 1.0 (조용한 종목은 보유 유지) | 1.43 | 1.2 | 43.3 | 109.0 | 10.86 | 32.0 | 100.0 | 12.7/15.8 | -0.98 / 2.35 / 1.19 |
+| 12/336 | hump 0.05 (작은 변화 무시) | 2.45 | 2.17 | 64.8 | 110.0 | 16.13 | 22.0 | 100.0 | 12.7/15.9 | 4.50 / 1.95 / 2.46 |
+| 12/336 | hump 0.1 (작은 변화 무시) | 2.5 | 2.16 | 66.0 | 132.0 | 13.73 | 21.0 | 100.0 | 12.7/15.9 | 4.53 / 1.99 / 2.53 |
+| 12/336 | hump 0.2 (작은 변화 무시) | 2.56 | 2.19 | 67.0 | 140.0 | 13.12 | 21.0 | 100.0 | 12.8/15.8 | 4.41 / 2.06 / 2.63 |
+| 12/336 | --min-signal-change 0.1 (신호 변화 작으면 리밸런스 생략) | 2.58 | 2.42 | 68.1 | 72.0 | 25.83 | 21.0 | 100.0 | 12.6/15.9 | 4.60 / 1.95 / 2.77 |
+| 12/336 | --min-signal-change 0.25 (신호 변화 작으면 리밸런스 생략) | 2.41 | 2.28 | 63.1 | 60.0 | 28.68 | 20.0 | 100.0 | 12.7/15.9 | 4.68 / 1.68 / 2.64 |
+| 24/96 | 기준 A z (데드존 없음) | 1.28 | 1.07 | 36.0 | 116.0 | 8.5 | 29.0 | 100.0 | 13.2/15.4 | 2.71 / 1.28 / 0.82 |
+| 24/96 | 하드 컷: abs(z) <= 0.5 종목 제외 | 0.91 | 0.35 | 31.9 | 276.0 | 3.16 | 40.0 | 100.0 | 9.4/11.6 | 2.61 / 0.97 / 0.22 |
+| 24/96 | 횡단면 abs(z) 상위 50%만 | -0.24 | -0.92 | -10.2 | 353.0 | -0.79 | 56.0 | 100.0 | 6.2/7.9 | 0.33 / -0.03 / -0.83 |
+| 24/96 | hump 0.1 (작은 변화 무시) | 1.3 | 0.89 | 36.8 | 191.0 | 5.29 | 26.0 | 100.0 | 13.2/15.3 | 2.89 / 1.21 / 0.94 |
+| 24/96 | --min-signal-change 0.1 (신호 변화 작으면 리밸런스 생략) | 1.25 | 1.06 | 34.8 | 109.0 | 8.73 | 28.0 | 100.0 | 13.2/15.4 | 2.63 / 1.10 / 1.04 |
+| 12/48 | 기준 A z (데드존 없음) | 1.7 | 1.07 | 44.7 | 236.0 | 5.18 | 27.0 | 100.0 | 13.7/14.8 | 2.40 / 2.40 / 0.49 |
+| 12/48 | 하드 컷: abs(z) <= 0.5 종목 제외 | 1.35 | 0.25 | 44.4 | 500.0 | 2.44 | 37.0 | 100.0 | 10.1/10.8 | 2.87 / 1.50 / 0.57 |
+| 12/48 | 횡단면 abs(z) 상위 50%만 | 1.39 | 0.08 | 52.6 | 677.0 | 2.13 | 27.0 | 100.0 | 6.9/7.2 | 3.16 / 1.50 / 0.54 |
+| 12/48 | hump 0.1 (작은 변화 무시) | 1.73 | 0.92 | 45.4 | 302.0 | 4.12 | 27.0 | 100.0 | 13.7/14.8 | 2.62 / 2.40 / 0.50 |
+| 12/48 | --min-signal-change 0.1 (신호 변화 작으면 리밸런스 생략) | 1.82 | 1.22 | 47.5 | 223.0 | 5.84 | 28.0 | 100.0 | 13.7/14.8 | 2.34 / 2.52 / 0.68 |
+
+Reading:
+
+- Dropping small-|z| names hurts at every threshold and every S/L: 12/336 neutral falls
+  2.48 → 1.95 (k 0.25) → 1.65 (0.5) → 1.41 (1.0) → 0.38 (1.5); keeping only the top half by |z|
+  gives 0.61. Two reasons: the z weighting already gives near-zero names near-zero weight, so
+  there is little noise to remove, and every entry/exit through the band re-scales the book
+  (turnover 78 → 144-409%/day). The bottom |z| tercile is not noise either: +2.7 bps / 24h
+  market-adjusted (gap study above).
+- Holding instead of dropping is neutral to slightly positive: `--min-signal-change 0.1` gives
+  2.58 (2 bps 2.42, turnover 72%/day), 0.25 gives 2.41 / 2.28 at 60%/day. `hump` keeps Sharpe
+  (2.45-2.56) but raises turnover. `--min-signal` (hold quiet names) lowers Sharpe (2.28 / 2.15 /
+  1.43 at 0.25 / 0.5 / 1.0).
+- Same picture at 24/96 and 12/48 and in the directional 12/336 book (0.5-0.9 whatever the
+  floor). The directional book stays a non-starter.
+- Conclusion: the signal's noise is handled by the weighting, not by a gate. Keep A z 12/336
+  as is, optionally with `--min-signal-change 0.1` for turnover.
+
 ## Artifact
 
-https://claude.ai/artifact/QKvTBBz2o4tgeTDyq8Hrde (event study, A/B/C sweeps, smoothing, robustness; runs
+https://claude.ai/artifact/QKvTBBz2o4tgeTDyq8Hrde (event study, A/B/C sweeps, smoothing, noise floors, robustness; runs
 under the session scratchpad `runs/`).
 
 ## Reproduce
