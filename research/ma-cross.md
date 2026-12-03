@@ -1,6 +1,6 @@
 # Alpha note: MA cross (golden / dead cross)
 
-Status: research, three passes (cross variants, smoothing, noise floor). Last updated 2026-12-02. Session branch `claude/analysis-ma-cross`.
+Status: research, four passes (cross variants, smoothing, noise floor, leg split / concentration). Last updated 2026-12-03. Session branch `claude/analysis-ma-cross`.
 
 ## Idea (user)
 
@@ -326,9 +326,74 @@ Reading:
 - Conclusion: the signal's noise is handled by the weighting, not by a gate. Keep A z 12/336
   as is, optionally with `--min-signal-change 0.1` for turnover.
 
+## Leg split and concentration, A z 12/336 neutral (2026-12-03)
+
+Per-bar per-name PnL rebuilt as `w_t x r_(t+1)` from `weights.csv` (matches the engine's
+gross PnL exactly, correlation 1.000). Sharpe here is from daily PnL (2.51 vs the engine's
+bar-level 2.48).
+
+| 레그 | 누적 PnL % | 연수익 % | Sharpe | MDD % | 평균 노출 % | 일 승률 % | 2024 누적 % | 2024 Sharpe | 2025 누적 % | 2025 Sharpe | 2026 누적 % | 2026 Sharpe | 동일가중 롱 베타 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 롱 레그 | 123.1 | 56.2 | 1.65 | 35.1 | 48.0 | 52.0 | 45.8 | 3.96 | 24.5 | 0.8 | 52.9 | 1.65 | 0.42 |
+| 숏 레그 | 18.1 | 8.3 | 0.23 | 42.3 | 50.0 | 49.0 | -14.6 | -1.48 | 30.4 | 0.75 | 2.3 | 0.08 | -0.48 |
+| 합계 | 141.2 | 64.5 | 2.51 | 21.5 | 98.0 | 54.0 | 31.1 | 4.24 | 54.8 | 2.08 | 55.2 | 2.44 | -0.07 |
+
+Per name (top 8 and bottom 4 of 30; full table on the artifact page):
+
+| 종목 | PnL % | 비중 % | 롱 PnL % | 숏 PnL % | 평균 abs(w) % | 종목 Sharpe | 데이터 봉 |
+|---|---|---|---|---|---|---|---|
+| ZEC | 35.1 | 25.0 | 30.8 | 4.3 | 4.5 | 1.93 | 19201 |
+| VVV | 27.5 | 19.0 | 25.9 | 1.6 | 3.8 | 1.52 | 16106 |
+| HYPE | 12.6 | 9.0 | 15.0 | -2.4 | 3.2 | 1.28 | 15470 |
+| PUMP | 12.4 | 9.0 | 5.6 | 6.8 | 2.8 | 0.94 | 14341 |
+| DOGE | 11.0 | 8.0 | 11.2 | -0.2 | 2.8 | 1.3 | 19201 |
+| XRP | 9.9 | 7.0 | 9.2 | 0.7 | 3.0 | 1.1 | 19201 |
+| ARB | 7.8 | 6.0 | 2.1 | 5.7 | 2.7 | 0.97 | 19201 |
+| SUI | 7.7 | 5.0 | 8.0 | -0.3 | 3.0 | 0.89 | 19201 |
+| JUP | -3.2 | -2.0 | -5.2 | 2.0 | 3.4 | -0.32 | 19201 |
+| TRX | -4.2 | -3.0 | -1.6 | -2.6 | 4.4 | -0.37 | 19201 |
+| ZRO | -4.8 | -3.0 | -2.5 | -2.3 | 3.8 | -0.42 | 19201 |
+| XMR | -7.4 | -5.0 | 0.8 | -8.1 | 4.4 | -0.71 | 19201 |
+
+| 항목 | 값 |
+|---|---|
+| 상위 5종목 PnL 비중 % | 70 (ZEC 25%, VVV 19%, HYPE 9%, PUMP 9%, DOGE 8%) |
+| PnL 양(+)인 종목 수 / 전체 | 21 / 30 |
+| 양(+) PnL의 HHI (1/HHI = 유효 종목 수) | 0.098 (유효 10.2종목) |
+| 상위 1% 봉의 PnL 비중 % | 145 |
+| 상위 1% 봉 제외 시 Sharpe | -1.16 (기준 2.51) |
+| 최고 5일 PnL 비중 % | 17 |
+| 최악 5일 PnL 비중 % | -17 |
+| 일 수익 왜도 / 봉 승률 % / 일 승률 % | 0.02 / 51 / 54 |
+| 상위 종목 하나씩 제외한 Sharpe | ZEC 1.92, VVV 2.06, HYPE 2.30, PUMP 2.35, DOGE 2.38 |
+| 짧은 히스토리 종목 제외 Sharpe (GRAM, HYPE, MON, PAXG, PUMP, VVV) | 1.44, 누적 78% |
+| 평균 보유 종목 롱 / 숏, 평균 gross / net % | 12.4 / 15.6, 98 / -2.0 |
+
+Extra exclusions: without ZEC and VVV Sharpe 1.46 (cumulative +79%); without the top 5 names
+0.86 (+43%). Yearly top-3 share: 2024 XRP 31% / DOGE 25% / TRX 14%; 2025 ZEC 40% / PUMP 25% /
+VVV 22%; 2026 VVV 28% / ZEC 19% / ARB 15%. Names with positive PnL per year: 15 / 16 / 20.
+
+Reading:
+
+- The long leg makes the money: +123% (Sharpe 1.65, MDD 35%) against +18% for the short leg
+  (Sharpe 0.23, MDD 42%). The short leg's job is the hedge: its beta to the equal-weight
+  universe is -0.48 against +0.42 for the long leg, so the book nets to -0.07. The short leg
+  lost 15% in Q4 2024 (alt rally) and earned 30% in 2025.
+- Concentration is high but not single-name: top 5 names carry 70% of PnL (ZEC 25%, VVV 19%),
+  the effective number of positive contributors is 10, and 21 of 30 names are positive. Removing
+  the best name leaves 1.92, the best two 1.46, the best five 0.86. The winners rotate by year
+  (XRP/DOGE in 2024, ZEC/PUMP/VVV in 2025, VVV/ZEC/ARB in 2026), which is what a momentum
+  factor should do, but the 2025-26 edge leans on newly listed, high-volatility names: dropping
+  the six names with short histories (GRAM, HYPE, MON, PAXG, PUMP, VVV) leaves Sharpe 1.44.
+- Tail dependence is as extreme as in the 48h trend note: the top 1% of bars hold 145% of PnL
+  and the Sharpe without them is -1.16; hit rates are 51% per bar and 54% per day, daily skew
+  0.02. Best and worst 5 days are symmetric (±17%). This is a trend book, paid in bursts.
+- Honest Sharpe range for sizing: 1.4-1.5 (ex top-2 names or ex short-history names) rather
+  than 2.5, with the long leg as the engine and the short leg as insurance.
+
 ## Artifact
 
-https://claude.ai/artifact/QKvTBBz2o4tgeTDyq8Hrde (event study, A/B/C sweeps, smoothing, noise floors, robustness; runs
+https://claude.ai/artifact/QKvTBBz2o4tgeTDyq8Hrde (event study, A/B/C sweeps, smoothing, noise floors, leg split, per-name concentration, robustness; runs
 under the session scratchpad `runs/`).
 
 ## Reproduce
@@ -343,8 +408,7 @@ wq-bt run "keep_if(sign(ts_mean(close,24) - ts_mean(close,96)), ts_sum(sign(ts_m
 
 ## Next
 
-1. Leg split, per-name concentration, drawdown episodes and regime split (BTC up/down,
-   dispersion) for A z 12/336 and 12/720.
+1. Drawdown episodes and regime split (BTC up/down, dispersion) for A z 12/336 and 12/720.
 2. Correlation of its PnL with the existing notes (`reversal-24h-trend`, `trend-shock`,
    `major-minor`) via `wq-bt corr`.
 3. Variant C (weight decaying after the cross) only if the user still wants the cross framing;
