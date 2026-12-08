@@ -77,7 +77,9 @@ quantTrading/
 ## Data snapshots
 
 - Candle panels used by the research notes live gzipped on the orphan branch `data`
-  (`data/crypto30_long` 1h with Binance backfill, `data/crypto30_5m` 5m 180 d). `data/` is
+  (`data/crypto30_long` 1h with Binance backfill, `data/crypto30_5m` 5m 180 d). The panel is
+  crypto-only: PAXG (tokenized gold, which Lighter files under crypto) was swapped for STRK on
+  2026-12-08; use `candles-universe --exclude PAXG` when rebuilding. `data/` is
   git-ignored on code branches; `tools/fetch-data.sh [--update]` restores it and, with
   `--update`, appends the latest bars via `lighter-cli candles-universe --update`.
 - Only the integration session refreshes the snapshot: run `tools/fetch-data.sh --update`,

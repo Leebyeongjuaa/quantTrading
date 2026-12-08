@@ -65,6 +65,10 @@ enum Cmd {
         /// Restrict the top-N ranking to one asset class.
         #[arg(long, value_enum)]
         asset_class: Option<AssetClass>,
+        /// Symbols to drop from the top-N ranking (e.g. PAXG, which Lighter files under crypto
+        /// although it tracks gold).
+        #[arg(long, value_delimiter = ',')]
+        exclude: Vec<String>,
         #[arg(long, default_value = "1h")]
         resolution: String,
         /// How far back to go. Lighter history starts 2025-01-17; earlier bars need --fallback.
@@ -343,6 +347,7 @@ async fn main() -> anyhow::Result<()> {
             symbols,
             top,
             asset_class,
+            exclude,
             resolution,
             days,
             resample,
@@ -361,6 +366,7 @@ async fn main() -> anyhow::Result<()> {
             if let Some(c) = asset_class {
                 markets.retain(|m| m.strategy_index == c.code());
             }
+            markets.retain(|m| !exclude.iter().any(|x| x.eq_ignore_ascii_case(&m.symbol)));
             let chosen: Vec<_> = if symbols.is_empty() {
                 markets.sort_by(|a, b| {
                     b.daily_quote_volume
