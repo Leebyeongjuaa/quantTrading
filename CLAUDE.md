@@ -44,8 +44,11 @@ quantTrading/
 │       └── alphas.example.txt       # sample alphas for `wq-bt batch`
 ├── research/                        # alpha notes (signal, settings, results, how to reproduce)
 ├── tools/wq-report/build.py         # standard comparison page from `wq-bt run --out` dirs (see .claude/skills/wq-report)
+├── tools/wq-report/combine.py       # net several run dirs into one combined-book run dir (allocation-weighted)
+├── tools/fetch-data.sh              # restore candle panels from the orphan `data` branch (+ --update to extend from Lighter)
 ├── tools/go-signer-check/           # Go program verifying Rust signatures with lighter-go
 ├── .claude/skills/wq-report/        # skill: build + publish the standard backtest chart page
+├── .claude/strategy-session.md      # how to spin up a per-strategy analysis session (prompt template)
 ├── .env.example                     # LIGHTER_ACCOUNT_INDEX / LIGHTER_API_KEY_INDEX / LIGHTER_API_KEY_PRIVATE
 └── CLAUDE.md
 ```
@@ -56,6 +59,33 @@ quantTrading/
 - **Commits:** Use clear, descriptive commit messages.
 - **Push:** Always use `git push -u origin <branch-name>`.
 - **Checks before committing:** `cargo fmt --all`, `cargo clippy --workspace`, `cargo test --workspace`.
+
+## Session roles
+
+- **Integration session** (branch `claude/tender-cerf-4fnbk0`): strategy combination, the live
+  trading engine (`lighter-engine`), the backtest engines (`wq-backtest`, `statarb-backtest`),
+  shared tooling (`tools/wq-report`, skills). Merges the per-strategy branches.
+- **Per-strategy analysis sessions**, one per strategy, each on its own branch
+  (`claude/analysis-rev1h`, `claude/analysis-resid24`, `claude/analysis-trend48`,
+  `claude/analysis-shock`, `claude/analysis-trend-accel`, `claude/analysis-ma-cross`): own the
+  matching `research/*.md` note and its artifacts. They do not
+  change engine code or shared tooling; engine requests go to the integration session.
+- **New strategy:** when the user wants to build one, the integration session first listens to
+  the idea, then creates a dedicated session named after it (title, branch, note) using the
+  template in `.claude/strategy-session.md`. The analysis happens in that session.
+
+## Data snapshots
+
+- Candle panels used by the research notes live gzipped on the orphan branch `data`
+  (`data/crypto30_long` 1h with Binance backfill, `data/crypto30_5m` 5m 180 d). The panel is
+  crypto-only: PAXG (tokenized gold, which Lighter files under crypto) was swapped for STRK on
+  2026-12-08; use `candles-universe --exclude PAXG` when rebuilding. `data/` is
+  git-ignored on code branches; `tools/fetch-data.sh [--update]` restores it and, with
+  `--update`, appends the latest bars via `lighter-cli candles-universe --update`.
+- Only the integration session refreshes the snapshot: run `tools/fetch-data.sh --update`,
+  gzip the CSVs into the same layout, commit a single new snapshot on `data` and
+  force-push (`--force-with-lease`) so the branch keeps one snapshot. Analysis sessions never
+  push to `data`; they update locally.
 
 ## Conventions
 

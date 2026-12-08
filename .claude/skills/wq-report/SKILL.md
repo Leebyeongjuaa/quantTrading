@@ -91,3 +91,17 @@ month return %); optional notes. Everything is aggregated per UTC day in `data.j
 Edit `tools/wq-report/build.py` only. If a new chart is needed, add it to the template and the
 `load_run` aggregation together, keep the day-level aggregation, and re-run the dataviz palette
 validator if colours change.
+
+## Combined books
+
+`python3 tools/wq-report/combine.py --out <dir> 0.4=<run A> 0.4=<run B> 0.2=<run C>` nets the
+inputs' hourly weights into one book (allocations are fractions of one booksize) and writes a
+run directory in the same layout, so it can be passed to `build.py` as a series. Inputs must come
+from the same panel. See `research/combination.md`.
+
+## Short windows
+
+`--from 2026-12-01T06:00 --to 2026-12-08T07:00 --bar-level` restricts every series to that UTC
+window, restarts cumulative PnL there, recomputes the tile metrics over the window, and plots
+every bar instead of daily aggregates. Use it for "last week" views; the full-history page stays
+the default.

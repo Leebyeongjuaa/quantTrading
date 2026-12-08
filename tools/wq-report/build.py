@@ -29,23 +29,59 @@ PALETTE = [("#2a78d6", "#3987e5"), ("#eb6834", "#d95926"), ("#1baf7a", "#199e70"
 DAY = 86_400_000
 
 
-def load_run(path, book, fees, keep_symbol_days=True):
+def window_summary(rows, summ, book):
+    """Recompute the headline metrics over a row window (bar level, like wq-bt)."""
+    pnl = [float(r["pnl"]) for r in rows]
+    to = [float(r["turnover"]) for r in rows]
+    n = len(pnl)
+    if n < 2:
+        return dict(summ)
+    bpy = summ.get("bars_per_year") or 8766.0
+    mean = sum(pnl) / n
+    sd = (sum((x - mean) ** 2 for x in pnl) / (n - 1)) ** 0.5
+    total = sum(pnl)
+    years = n / bpy
+    traded = sum(to) * book
+    peak = c = dd = 0.0
+    for x in pnl:
+        c += x; peak = max(peak, c); dd = max(dd, peak - c)
+    out = dict(summ)
+    out.update({
+        "bars": n, "sharpe": mean / sd * bpy ** 0.5 if sd > 0 else 0.0,
+        "annual_return": total / book / years if years > 0 else 0.0,
+        "turnover_daily": sum(to) / n * bpy / 365.25, "margin_bps": total / traded * 1e4 if traded > 0 else 0.0,
+        "max_drawdown_pct": dd / book * 100,
+        "avg_gross": sum(float(r.get("long_notional", 0) or 0) + float(r.get("short_notional", 0) or 0) for r in rows) / n,
+        "avg_net": sum(float(r.get("long_notional", 0) or 0) - float(r.get("short_notional", 0) or 0) for r in rows) / n,
+        "total_pnl": total,
+    })
+    tdaily = out["turnover_daily"]
+    out["fitness"] = out["sharpe"] * (abs(out["annual_return"]) / max(tdaily, 0.125)) ** 0.5 if tdaily > 0 else 0.0
+    return out
+
+
+def load_run(path, book, fees, keep_symbol_days=True, t0=None, t1=None, bar_level=False):
     rows = list(csv.DictReader(open(os.path.join(path, "pnl.csv"))))
     summ = json.load(open(os.path.join(path, "summary.json")))
     first = next((i for i, r in enumerate(rows) if int(r["long"]) + int(r["short"]) > 0), 0)
     rows = rows[first:]
+    if t0 is not None or t1 is not None:
+        rows = [r for r in rows if (t0 is None or int(r["ts"]) >= t0) and (t1 is None or int(r["ts"]) < t1)]
+        summ = window_summary(rows, summ, book)
     days, hod_sum, hod_n = OrderedDict(), [0.0] * 24, [0] * 24
     wins = nz = 0
     cum_fee = [0.0] * len(fees)
+    cum = 0.0
     for r in rows:
-        ts = int(r["ts"]); d = ts - ts % DAY
+        ts = int(r["ts"]); d = ts if bar_level else ts - ts % DAY
         pnl = float(r["pnl"]); to = float(r["turnover"])
+        cum += pnl
         # Extra one-way cost on top of whatever the run already charged: traded $ x bps.
         for k, f in enumerate(fees):
             cum_fee[k] += pnl - to * book * f / 10_000
         ln, sn = float(r.get("long_notional", 0) or 0), float(r.get("short_notional", 0) or 0)
         e = days.setdefault(d, {"cum": 0.0, "g": 0.0, "net": 0.0, "to": 0.0, "w": 0, "nz": 0, "n": 0, "pnl": 0.0})
-        e["cum"] = float(r["cum_pnl"]) / book * 100
+        e["cum"] = cum / book * 100
         e["cumfee"] = [round(c / book * 100, 3) for c in cum_fee]
         e["g"] += (ln + sn) / book; e["net"] += (ln - sn) / book; e["to"] += to; e["n"] += 1; e["pnl"] += pnl
         if pnl != 0.0:
@@ -69,7 +105,7 @@ def load_run(path, book, fees, keep_symbol_days=True):
         acc = {}
         for r in csv.DictReader(open(sym_path)):
             d = int(r["day_ts"])
-            if d < first_day:
+            if d < first_day or (t1 is not None and d >= t1):
                 continue
             e = acc.setdefault(r["symbol"], {"cum": 0.0, "days": [], "absw": 0.0, "n": 0})
             e["cum"] += float(r["pnl"]); e["absw"] += float(r["avg_abs_weight"]); e["n"] += 1
@@ -89,7 +125,8 @@ def load_run(path, book, fees, keep_symbol_days=True):
     }
 
 
-TEMPLATE = r"""<title>__TITLE__</title>
+TEMPLATE = r"""<meta charset="utf-8">
+<title>__TITLE__</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: one column; summary tiles, then cumulative PnL, exposure, turnover, win ratio, tables, notes. */
@@ -248,7 +285,7 @@ function lineChart(host, lines, opts) {
   function leave() { xh.setAttribute('visibility', 'hidden'); dots.forEach(d => d.setAttribute('visibility', 'hidden')); tip.hidden = true; }
   svg.addEventListener('pointerleave', leave);
 }
-const monthLabels = (x0, x1) => { const out = []; const d = new Date(x0); d.setUTCDate(1); d.setUTCHours(0, 0, 0, 0); d.setUTCMonth(d.getUTCMonth() + 1); const span = (x1 - x0) / 86400000; const every = span > 500 ? 3 : span > 200 ? 2 : 1; let k = 0; while (d.getTime() <= x1) { if (k % every === 0) out.push([d.getTime(), `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`]); d.setUTCMonth(d.getUTCMonth() + 1); k++; } return out; };
+const monthLabels = (x0, x1) => { const out = []; const spanD = (x1 - x0) / 86400000; if (spanD <= 45) { const every = spanD <= 10 ? 1 : spanD <= 21 ? 2 : 7; const d = new Date(x0); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() + 1); while (d.getTime() <= x1) { out.push([d.getTime(), `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`]); d.setUTCDate(d.getUTCDate() + every); } return out; } const d = new Date(x0); d.setUTCDate(1); d.setUTCHours(0, 0, 0, 0); d.setUTCMonth(d.getUTCMonth() + 1); const span = (x1 - x0) / 86400000; const every = span > 500 ? 3 : span > 200 ? 2 : 1; let k = 0; while (d.getTime() <= x1) { if (k % every === 0) out.push([d.getTime(), `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`]); d.setUTCMonth(d.getUTCMonth() + 1); k++; } return out; };
 function render(DATA) {
   const SERIES = DATA.series.map(s => ({ ...s, color: `var(--s${s.slot})` }));
   document.querySelectorAll('[data-legend]').forEach(l => { for (const s of SERIES) { const sp = document.createElement('span'); const sw = document.createElement('i'); sw.className = 'sw'; sw.style.background = s.color; sp.append(sw, txt('span', '', s.name)); l.append(sp); } });
@@ -359,22 +396,27 @@ def main():
                     help="intro block under the title, repeatable: 'Heading: text' (text paragraphs; lines starting with '- ' become bullets)")
     ap.add_argument("--booksize", type=float, default=1_000_000.0)
     ap.add_argument("--fees", default="1,2", help="comma-separated one-way costs in bps for the after-fee cumulative PnL charts ('' to disable)")
+    ap.add_argument("--from", dest="t_from", help="window start, UTC 'YYYY-MM-DD' or 'YYYY-MM-DDTHH:MM' (cumulative PnL and metrics restart here)")
+    ap.add_argument("--to", dest="t_to", help="window end (exclusive), same format")
+    ap.add_argument("--bar-level", action="store_true", help="plot every bar instead of daily aggregates (for windows of a few days)")
     ap.add_argument("--out", required=True)
     ap.add_argument("series", nargs="+", help="label=path or label|short=path (max 8)")
     a = ap.parse_args()
     if len(a.series) > 8:
         raise SystemExit("at most 8 series (palette slots)")
     fees = [float(x) for x in a.fees.split(",") if x.strip()]
+    parse_t = lambda v: None if not v else int(dt.datetime.fromisoformat(v).replace(tzinfo=dt.timezone.utc).timestamp() * 1000)
+    t0, t1 = parse_t(a.t_from), parse_t(a.t_to)
     runs, series = {}, []
     for i, spec in enumerate(a.series):
         label, path = spec.split("=", 1)
         name, _, short = label.partition("|")
         sid = f"s{i + 1}"
         # Per-symbol cumulative lines are drawn for the first series only; keep the page small.
-        runs[sid] = load_run(path, a.booksize, fees, keep_symbol_days=(i == 0))
+        runs[sid] = load_run(path, a.booksize, fees, keep_symbol_days=(i == 0), t0=t0, t1=t1, bar_level=a.bar_level)
         series.append({"id": sid, "name": name, "short": short or name, "slot": i + 1})
     os.makedirs(a.out, exist_ok=True)
-    json.dump({"booksize": a.booksize, "fees": fees, "series": series, "runs": runs}, open(os.path.join(a.out, "data.json"), "w"), separators=(",", ":"))
+    json.dump({"booksize": a.booksize, "fees": fees, "series": series, "runs": runs, "bar_level": a.bar_level}, open(os.path.join(a.out, "data.json"), "w"), separators=(",", ":"))
     esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     tables = ""
     for raw in a.table:
@@ -411,7 +453,12 @@ def main():
         intro = '<section class="card intro">' + "".join(blocks) + "</section>"
     light = " ".join(f"--s{i + 1}: {PALETTE[i][0]};" for i in range(len(PALETTE)))
     dark = " ".join(f"--s{i + 1}: {PALETTE[i][1]};" for i in range(len(PALETTE)))
-    html = (TEMPLATE.replace("__TITLE__", esc(a.title)).replace("__SUBTITLE__", esc(a.subtitle)).replace("__NOTES__", notes).replace("__TABLES__", tables).replace("__INTRO__", intro)
+    tpl = TEMPLATE
+    if a.bar_level:
+        for o, n in [("일 단위 집계.", "봉 단위."), ("일 평균 %", "봉 %"), ("일 turnover (봉별 turnover의 하루 합, %)", "봉 turnover (%)"),
+                     ("승률 (봉 단위, 30일 롤링 %)", "승률 (봉 단위, 30봉 롤링 %)")]:
+            tpl = tpl.replace(o, n)
+    html = (tpl.replace("__TITLE__", esc(a.title)).replace("__SUBTITLE__", esc(a.subtitle)).replace("__NOTES__", notes).replace("__TABLES__", tables).replace("__INTRO__", intro)
             .replace("__LIGHT_SLOTS__", light).replace("__DARK_SLOTS__", dark))
     open(os.path.join(a.out, "index.html"), "w").write(html)
     print(f"wrote {a.out}/index.html and data.json ({os.path.getsize(os.path.join(a.out, 'data.json'))} bytes)")
