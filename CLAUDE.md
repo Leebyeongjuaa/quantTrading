@@ -43,6 +43,7 @@ quantTrading/
 │       ├── src/bin/wq-bt.rs         # run / batch / corr / check / ops / info
 │       └── alphas.example.txt       # sample alphas for `wq-bt batch`
 ├── research/                        # alpha notes (signal, settings, results, how to reproduce)
+│   └── trend-shock/                 # run / table / deep-dive scripts that regenerate trend-shock.md
 ├── tools/wq-report/build.py         # standard comparison page from `wq-bt run --out` dirs (see .claude/skills/wq-report)
 ├── tools/wq-report/combine.py       # net several run dirs into one combined-book run dir (allocation-weighted)
 ├── tools/fetch-data.sh              # restore candle panels from the orphan `data` branch (+ --update to extend from Lighter)
