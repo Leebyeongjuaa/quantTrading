@@ -1,7 +1,7 @@
 # Alpha note: trend acceleration add-on (pyramiding into a 48h trend)
 
 Status: research, no edge from acceleration itself; the exit rule matters more than the entry.
-Last updated 2026-12-02. Session branch `claude/analysis-trend-accel`.
+Last updated 2026-12-08. Session branch `claude/analysis-trend-accel`.
 
 ## Idea
 
@@ -24,7 +24,8 @@ built from a long window (e.g. 720 bars) drops the first 720 bars of the book; c
 with a baseline masked over the same window.
 
 Settings: 1h panel crypto30, 2024-09-22 .. 2026-12-01 (800 days, Binance backfill before Lighter
-listing), delay 0, decay 0, truncation 0.1, book 1,000,000, cost 0. Sharpe from UTC-daily PnL;
+listing; sections 1-5 use the 12-01 panel with PAXG, section 7 re-runs the key variants on the
+12-08 panel with STRK instead), delay 0, decay 0, truncation 0.1, book 1,000,000, cost 0. Sharpe from UTC-daily PnL;
 1/2 bps columns subtract per-bar turnover x bps. Daily-aggregated Sharpe of the base is 1.19
 (the trend-48h note's 1.26 is bar-level on a panel ending 2026-11-24).
 
@@ -181,8 +182,9 @@ Regime gates in the expression (baseline masked over the same window):
 
 ## Artifact
 
-https://claude.ai/artifact/2DCMmAoa47VDRXrAX3G9Zp (base, accel x2 immediate exit, accel x2 12-bar
-hold, counter-move x3, 24h accel x2, accel alone; tables above as cards). Built with
+https://claude.ai/artifact/2DCMmAoa47VDRXrAX3G9Zp (12-08 panel: base, accel x2 immediate exit, accel x2
+12-bar hold, counter-move x3, 24h accel x2, 24h entry/exit book with blow-off exit, accel alone;
+all tables of this note as cards). Built with
 `tools/wq-report/build.py --intro/--table/--note` from runs under the session scratchpad
 (`analysis/runs*.sh`, `metrics.py`, `event.py`, `regime.py`).
 
@@ -196,7 +198,98 @@ filter does not help.
 
 ## Open items
 
+0. Ask the integration session for a fixed-weight (no re-scale) mode to measure entry/exit
+   books fairly (section 6).
 1. 5m panel (180 days, hourly rebalance, 5-minute fill) for base vs accel x2 12-bar hold vs
    counter-move x3.
 2. Counter-move add-on with the 12-bar hold; window 6/24h for the counter-move condition.
 3. Hold length 8/10/16 around the 12-bar peak to see whether it is a plateau.
+
+## 6. Entry/exit book: hold only names in a persisting 24h trend, close the bar it leaves
+
+`keep_if(sign(ts_slope(P,24)), ts_r2(P,24) >= r && abs(ts_resid_z(P,24)) < z)`, equal weight per
+name, directional. Persistence k = `ts_min(state, k) > 0` (in state for the last k bars).
+
+| 변형 | Sharpe 0bp | 1bp | 2bp | 연수익 % | turn/일 % | margin bps | MDD % | 종목 L/S | 연도별 Sharpe |
+|---|---|---|---|---|---|---|---|---|---|
+| 기준 trend48 (slope 가중, R²≥0.3) | 1.19 | 1.03 | 0.87 | 82.13 | 302 | 7.45 | 99.67 | 8.1/8.9 |
+| 24h R²≥0.3, z<2 이탈 시 청산, 부호 가중 | 0.69 | 0.10 | -0.50 | 41.21 | 974 | -0.71 | 99.74 |
+| 24h R²≥0.5, z<2 | 0.66 | 0.07 | -0.52 | 45.41 | 1112 | 1.12 | 98.98 | 5.4/5.8 |
+| 24h R²≥0.7, z<2 | 1.29 | 0.72 | 0.16 | 101 | 1211 | 2.28 | 92.10 | 2.9/3.1 |
+| 24h R²≥0.5, z<1.5 | 0.35 | -0.42 | -1.19 | 25.17 | 1529 | 0.45 | 97.92 | 4.6/5.0 |
+| 24h R²≥0.5, z<2.5 | 0.70 | 0.21 | -0.27 | 46.98 | 891 | 1.44 | 99.20 | 5.8/6.2 |
+| 24h R²≥0.5, z 조건 없음 | 0.83 | 0.40 | -0.02 | 55.54 | 777 | 1.96 | 99.28 | 5.9/6.4 |
+| 24h R²≥0.5, z<2, 6봉 지속 후 진입 | -0.39 | -0.88 | -1.37 | -30.96 | 1061 | 2.36 | 90.81 |
+| 24h R²≥0.5, z<2, 12봉 지속 후 진입 | -0.69 | -1.05 | -1.41 | -51.44 | 745 | 2.72 | 64.22 |
+| 24h R²≥0.5, z<2, slope 가중 | 0.52 | 0.04 | -0.43 | 42.76 | 1071 | 2.93 | 98.98 |
+| 24h R²≥0.5, 역추세 2σ 이탈만 청산 | 0.63 | 0.12 | -0.39 | 42.58 | 951 | 1.23 | 99.15 | 5.6/6.0 |
+| 24h R²≥0.5, z<2, 시장중립 | 0.01 | -0.76 | -1.54 | 0.43 | 796 | -0.86 | 57.19 |
+| 24h R²≥0.5, z<2, 리밸런스 4h | 0.64 | 0.21 | -0.21 | 36.82 | 669 | 1.06 | 79.55 |
+| 24h R²≥0.7, z<2, 리밸런스 4h | 0.77 | 0.36 | -0.04 | 49.41 | 714 | 3.09 | 70.37 |
+| 48h R²≥0.5, z<2 | 0.62 | 0.16 | -0.29 | 41.68 | 845 | 1.35 | 98.78 | 5.0/5.6 |
+| 12h R²≥0.5, z<2 | -0.75 | -1.53 | -2.30 | -50.52 | 1453 | -0.95 | 99.40 | 5.9/6.2 |
+
+| 변형 | Sharpe 0bp | 1bp | 2bp | 연수익 % | turn/일 % | margin bps | MDD % | 종목 L/S | 연도별 Sharpe |
+|---|---|---|---|---|---|---|---|---|---|
+| 24h R²≥0.7, z<2 (앞 표 기준) | 1.29 | 0.72 | 0.16 | 101 | 1211 | 2.28 | 92.10 | 2.9/3.1 |
+| R²≥0.7, z<2, 6봉 지속 후 진입 | -0.36 | -0.79 | -1.23 | -26.56 | 875 | 3.94 | 68.39 |
+| R²≥0.7, z<2, 12봉 지속 후 진입 | 0.12 | -0.14 | -0.39 | 7.01 | 414 | 2.48 | 33.66 |
+| R²≥0.7, 6봉 지속, z 조건 없음 | 0.58 | 0.20 | -0.18 | 45.20 | 809 | 5.41 | 78.81 |
+| R²≥0.7, 추세방향 2σ 과열만 청산 | 1.41 | 0.92 | 0.42 | 113 | 1078 | 2.86 | 92.99 | 3.1/3.3 |
+| R²≥0.8, z<2 | 0.58 | 0.11 | -0.35 | 48.38 | 1071 | 1.24 | 74.51 | 1.5/1.6 |
+| R²≥0.85, z<2 | 0.07 | -0.33 | -0.74 | 5.09 | 827 | 0.17 | 55.60 | 0.8/0.9 |
+| R²≥0.7, z<2, delay 1봉 | 0.97 | 0.40 | -0.16 | 75.68 | 1211 | 3.80 | 92.09 |
+| 진입 R²≥0.7, 유지 R²≥0.5 (6봉 이내), z<2 | 1.32 | 0.78 | 0.23 | 100 | 1131 | 2.56 | 96.07 |
+| 진입 R²≥0.7, 유지 R²≥0.5 (12봉 이내), z<2 | 1.03 | 0.48 | -0.07 | 78.41 | 1149 | 2.01 | 96.85 |
+| 진입 0.7 / 유지 0.5 (12봉), 과열만 청산 | 1.10 | 0.65 | 0.20 | 82.81 | 927 | 2.45 | 97.43 | 4.2/4.5 |
+
+Forward trend-direction return of the R² ≥ 0.7 state by age and by exit type (bp, hit rate):
+
+| 24h 추세 상태 (R²≥0.7, | z | <2, W=24) | n | +1h bp (승률) | +2h bp (승률) | +4h bp (승률) | +8h bp (승률) | +24h bp (승률) |
+|---|---|---|---|---|---|---|---|---|
+| 상태 전체 | 63808 | +1.2 (49%) | +2.0 (49%) | +4.8 (49%) | +8.2 (49%) | +11.1 (48%) |
+| 진입 봉 (age 1) | 9987 | +2.5 (49%) | +1.9 (49%) | +4.6 (49%) | +10.1 (50%) | +3.2 (48%) |
+| age 2-3 | 15704 | +0.9 (49%) | +1.5 (48%) | +3.0 (49%) | +8.2 (50%) | +5.7 (48%) |
+| age 4-6 | 16405 | +0.2 (48%) | +1.5 (49%) | +5.9 (49%) | +10.0 (49%) | +12.6 (49%) |
+| age 7-12 | 15774 | +2.3 (49%) | +3.6 (49%) | +5.2 (48%) | +4.4 (48%) | +14.7 (48%) |
+| age 13+ | 5938 | -0.6 (49%) | +1.1 (49%) | +5.0 (49%) | +10.1 (49%) | +24.9 (50%) |
+| 이탈 봉: 추세 방향 과열 | 1367 | -3.3 (43%) | +10.6 (48%) | +21.8 (48%) | -4.1 (48%) | -24.7 (45%) |
+| 이탈 봉: 역추세 이탈 | 3799 | -1.9 (51%) | +2.5 (52%) | +4.3 (51%) | +9.0 (52%) | +12.7 (50%) |
+| 이탈 봉: R² 하락 | 6273 | +2.0 (51%) | +2.7 (51%) | +1.1 (49%) | -1.4 (49%) | +0.6 (48%) |
+
+- Every variant is worse than the 48h base after costs: names enter and leave abruptly and the
+  book re-scales each time, so turnover is 800-1500%/day and the 2 bps Sharpe is ≤ 0.4.
+- The exit rule points the wrong way. After a counter-trend 2σ break the price reverts toward
+  the trend (+10 bp at 8h), so closing there sells the dip; after a with-trend 2σ blow-off the
+  next 24h is -24 bp, so that is the only exit that helps (R² 0.7: 1.41 vs 1.29 at 0 bps).
+- R² 0.7 is the only level above Sharpe 1 and holds ~3 names; 0.8+ has no names. Requiring the
+  state to have persisted 6-12 bars is negative (one-name books dominate), although the pooled
+  forward return of old states is positive (+25 bp at 24h for age 13+): too few names to trust.
+- One bar of delay costs a third of the Sharpe (1.29 -> 0.97); 4h rebalancing also hurts.
+- Engine limit: `--truncation` 0.1 / 0.05 / 0.03 give identical results because the cap is
+  applied before the book is re-scaled, so a fixed position size per name with no re-scaling of
+  the rest cannot be expressed. Entry/exit strategies need a "fixed weight, no re-scale" mode
+  from the integration session before their turnover can be measured fairly.
+
+## 7. Re-run on the 12-08 panel (PAXG -> STRK, data to 2026-12-08)
+
+| 변형 | Sharpe 0bp | 1bp | 2bp | 연수익 % | turn/일 % | margin bps | MDD % | 종목 L/S | 연도별 Sharpe |
+|---|---|---|---|---|---|---|---|---|---|
+| 기준 trend48 | 1.21 | 1.06 | 0.90 | 86.36 | 301 | 7.85 | 47.32 | 8.1/9.1 | 2.58/1.28/0.65 |
+| 가속 ×2, 즉시 해제 | 1.26 | 1.03 | 0.80 | 90.06 | 447 | 5.52 | 99.68 | 8.1/9.1 |
+| 가속 ×2, 6봉 유지 | 1.32 | 1.12 | 0.93 | 94.90 | 386 | 6.73 | 99.66 | 8.1/9.1 |
+| 가속 ×2, 12봉 유지 | 1.35 | 1.17 | 0.99 | 96.60 | 355 | 7.46 | 99.65 | 8.1/9.1 |
+| 가속 ×2, 24봉 유지 | 1.22 | 1.06 | 0.89 | 86.91 | 315 | 7.56 | 99.62 | 8.1/9.1 |
+| 가속 ×2, 12봉 이동평균 | 1.33 | 1.16 | 1.00 | 95.10 | 314 | 8.29 | 99.65 | 8.1/9.1 |
+| 역행 ×3 | 1.40 | 1.14 | 0.87 | 98.40 | 509 | 5.29 | 46.95 | 8.1/9.1 | 2.97/1.28/1.04 |
+| 24h 가속 ×2 | 1.42 | 1.22 | 1.03 | 101 | 375 | 7.40 | 40.11 | 8.1/9.1 | 2.80/1.49/0.84 |
+| 가속 단독 | 0.30 | -0.36 | -1.01 | 29.09 | 1755 | 0.45 | 105 | 1.4/1.7 | 1.07/0.60/-0.24 |
+| 기준, 리밸런스 4h | 1.24 | 1.12 | 1.00 | 87.17 | 235 | 10.16 | 95.23 | 7.7/8.7 |
+| 가속 ×2 12봉 유지, 리밸런스 4h | 1.35 | 1.22 | 1.08 | 96.18 | 263 | 10.04 | 95.71 | 7.7/8.7 |
+| 역행 ×3, 리밸런스 4h | 1.39 | 1.22 | 1.04 | 96.22 | 329 | 8.02 | 94.27 | 7.7/8.7 |
+| 24h R²≥0.7, z<2 즉시 청산 | 1.30 | 0.76 | 0.23 | 107 | 1205 | 2.43 | 91.43 | 2.9/3.2 |
+| 24h R²≥0.7, 과열만 청산 | 1.37 | 0.90 | 0.43 | 115 | 1075 | 2.93 | 92.32 | 3.1/3.4 |
+| 24h R²≥0.5, z<2 | 0.78 | 0.22 | -0.34 | 56.94 | 1120 | 1.39 | 98.97 | 5.4/6.0 |
+
+Same ordering and conclusions; drawdowns are lower (47% vs 60% for the base) with the extra week
+and the universe change. The artifact's chart series are from this panel.
