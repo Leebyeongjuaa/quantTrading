@@ -125,7 +125,8 @@ def load_run(path, book, fees, keep_symbol_days=True, t0=None, t1=None, bar_leve
     }
 
 
-TEMPLATE = r"""<title>__TITLE__</title>
+TEMPLATE = r"""<meta charset="utf-8">
+<title>__TITLE__</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: one column; summary tiles, then cumulative PnL, exposure, turnover, win ratio, tables, notes. */
