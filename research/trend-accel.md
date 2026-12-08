@@ -180,32 +180,7 @@ Regime gates in the expression (baseline masked over the same window):
 - Yearly decay 2.7 / 1.25 / 0.5 is not a bull-share story: 2025 and 2026 both had 44% rising-week
   days, yet Sharpe halved. 2024 (3.5 months) had 62%.
 
-## Artifact
-
-https://claude.ai/artifact/2DCMmAoa47VDRXrAX3G9Zp (12-08 panel: base, accel x2 immediate exit, accel x2
-12-bar hold, counter-move x3, 24h accel x2, 24h entry/exit book with blow-off exit, accel alone;
-all tables of this note as cards). Built with
-`tools/wq-report/build.py --intro/--table/--note` from runs under the session scratchpad
-(`analysis/runs*.sh`, `metrics.py`, `event.py`, `regime.py`).
-
-## Verdict
-
-Pyramiding on acceleration adds nothing by itself. With a 12-bar hold after the flag clears it
-is worth +0.1-0.2 Sharpe over the base (0.99 vs 0.87 at 2 bps) but all variants stay within ±0.2
-of the base with the same 50-60% drawdowns and yearly decay. If anything is kept, it is the
-counter-move (dip) add-on, which is the trend-shock strategy in another form. A long-term regime
-filter does not help.
-
-## Open items
-
-0. Ask the integration session for a fixed-weight (no re-scale) mode to measure entry/exit
-   books fairly (section 6).
-1. 5m panel (180 days, hourly rebalance, 5-minute fill) for base vs accel x2 12-bar hold vs
-   counter-move x3.
-2. Counter-move add-on with the 12-bar hold; window 6/24h for the counter-move condition.
-3. Hold length 8/10/16 around the 12-bar peak to see whether it is a plateau.
-
-## 6. Entry/exit book: hold only names in a persisting 24h trend, close the bar it leaves
+### 6. Entry/exit book: hold only names in a persisting 24h trend, close the bar it leaves
 
 `keep_if(sign(ts_slope(P,24)), ts_r2(P,24) >= r && abs(ts_resid_z(P,24)) < z)`, equal weight per
 name, directional. Persistence k = `ts_min(state, k) > 0` (in state for the last k bars).
@@ -271,7 +246,7 @@ Forward trend-direction return of the R² ≥ 0.7 state by age and by exit type 
   the rest cannot be expressed. Entry/exit strategies need a "fixed weight, no re-scale" mode
   from the integration session before their turnover can be measured fairly.
 
-## 7. Re-run on the 12-08 panel (PAXG -> STRK, data to 2026-12-08)
+### 7. Re-run on the 12-08 panel (PAXG -> STRK, data to 2026-12-08)
 
 | 변형 | Sharpe 0bp | 1bp | 2bp | 연수익 % | turn/일 % | margin bps | MDD % | 종목 L/S | 연도별 Sharpe |
 |---|---|---|---|---|---|---|---|---|---|
@@ -293,3 +268,28 @@ Forward trend-direction return of the R² ≥ 0.7 state by age and by exit type 
 
 Same ordering and conclusions; drawdowns are lower (47% vs 60% for the base) with the extra week
 and the universe change. The artifact's chart series are from this panel.
+
+## Artifact
+
+https://claude.ai/artifact/2DCMmAoa47VDRXrAX3G9Zp (12-08 panel: base, accel x2 immediate exit, accel x2
+12-bar hold, counter-move x3, 24h accel x2, 24h entry/exit book with blow-off exit, accel alone;
+all tables of this note as cards). Built with
+`tools/wq-report/build.py --intro/--table/--note` from runs under the session scratchpad
+(`analysis/runs*.sh`, `metrics.py`, `event.py`, `regime.py`).
+
+## Verdict
+
+Pyramiding on acceleration adds nothing by itself. With a 12-bar hold after the flag clears it
+is worth +0.1-0.2 Sharpe over the base (0.99 vs 0.87 at 2 bps) but all variants stay within ±0.2
+of the base with the same 50-60% drawdowns and yearly decay. If anything is kept, it is the
+counter-move (dip) add-on, which is the trend-shock strategy in another form. A long-term regime
+filter does not help.
+
+## Open items
+
+0. Ask the integration session for a fixed-weight (no re-scale) mode to measure entry/exit
+   books fairly (section 6).
+1. 5m panel (180 days, hourly rebalance, 5-minute fill) for base vs accel x2 12-bar hold vs
+   counter-move x3.
+2. Counter-move add-on with the 12-bar hold; window 6/24h for the counter-move condition.
+3. Hold length 8/10/16 around the 12-bar peak to see whether it is a plateau.
