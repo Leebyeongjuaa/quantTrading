@@ -9,5 +9,5 @@ tools/go-signer-check/go-signer-check
 
 # downloaded market data
 data/
-runs/
+runs*/
 report/
