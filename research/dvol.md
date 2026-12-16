@@ -27,9 +27,11 @@ rev1h 2h). If DVOL explains the regimes in `combination.md`, it becomes a gating
 
 - Price panel: `data/crypto30_long` (1h, 30 crypto names, 2024-09-22 .. 2026-12-16) restored
   with `tools/fetch-data.sh --update`.
-- Alignment rule: a DVOL bar with open time `t` closes at `t+1h`; the signal for panel bar `t`
-  (whose return is earned over `t .. t+1h`) may use DVOL closes up to and including the bar
-  that closed at `t`, i.e. DVOL bar `t-1h`. Forward-fill over gaps, never backward.
+- Alignment rule: `ts` is the bar open time in both files, so the DVOL bar with `ts = t` closes
+  at the same instant as panel bar `t`. The signal for bar `t` (earning `r_{t+1}`) may use DVOL
+  closes with `ts <= t`; forward-fill over gaps, never backward. This is what `wq-bt --aux`
+  does (`--aux dvol=data/aux/dvol_btc.csv`, field `dvol` in expressions), and the Python study
+  follows the same rule.
 
 ## Plan (correlation study, before any strategy)
 
