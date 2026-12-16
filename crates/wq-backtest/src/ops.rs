@@ -335,8 +335,9 @@ impl<'a> Evaluator<'a> {
             )));
         }
         bail!(
-            "unknown field or variable `{name}` (fields: {})",
-            Panel::FIELDS.join(" ")
+            "unknown field or variable `{name}` (fields: {} {})",
+            Panel::FIELDS.join(" "),
+            self.panel.aux_names().join(" ")
         )
     }
 

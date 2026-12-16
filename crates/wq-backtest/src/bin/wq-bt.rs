@@ -29,6 +29,12 @@ struct DataArgs {
     /// Resample every series to this bar before building the panel, e.g. 1h, 4h, 1d.
     #[arg(long)]
     bar: Option<String>,
+    /// External series as extra fields, `name=path` (repeatable). `path` is a CSV
+    /// (`ts,value` or OHLC with `close`) broadcast to every instrument, or a directory of
+    /// `<SYMBOL>.csv` per-instrument files. Rows are bar-open timestamps; bar t sees the last
+    /// row stamped at or before it (forward fill, no look-ahead).
+    #[arg(long = "aux", value_name = "NAME=PATH")]
+    aux: Vec<String>,
 }
 
 #[derive(Args, Clone)]
@@ -221,14 +227,29 @@ fn parse_bar(s: &str) -> Result<i64> {
 
 fn load(d: &DataArgs) -> Result<Panel> {
     let bar_ms = d.bar.as_deref().map(parse_bar).transpose()?;
-    let p = Panel::load_dir(&d.data_dir, bar_ms)?;
+    let mut p = Panel::load_dir(&d.data_dir, bar_ms)?;
+    for spec in &d.aux {
+        let (name, path) = spec
+            .split_once('=')
+            .with_context(|| format!("--aux expects name=path, got {spec}"))?;
+        if Panel::FIELDS.contains(&name) || name.starts_with("adv") {
+            bail!("--aux name `{name}` shadows a built-in field");
+        }
+        p.add_aux_path(name, path)
+            .with_context(|| format!("aux field {name} from {path}"))?;
+    }
     eprintln!(
-        "panel: {} instruments × {} bars, interval {}s ({} .. {})",
+        "panel: {} instruments × {} bars, interval {}s ({} .. {}){}",
         p.n(),
         p.t(),
         p.interval_ms / 1000,
         fmt_ts(p.ts[0]),
-        fmt_ts(p.ts[p.t() - 1])
+        fmt_ts(p.ts[p.t() - 1]),
+        if p.aux.is_empty() {
+            String::new()
+        } else {
+            format!(", aux: {}", p.aux_names().join(" "))
+        }
     );
     Ok(p)
 }
