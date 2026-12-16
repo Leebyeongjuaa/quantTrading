@@ -116,6 +116,10 @@ lighter-cli candles-universe --top 30 --asset-class crypto --exclude PAXG --reso
 wq-bt info --data-dir data/
 wq-bt run "rank(-ts_delta(close, 5))" --data-dir data/ --delay 1 --decay 4 --truncation 0.1 --out wq-out
 wq-bt run "-ts_corr(rank(close), rank(volume), 24)" --data-dir data/ --bar 4h --universe 10 --cost-bps 3
+# external series as extra fields (e.g. Deribit DVOL): CSV with ts,value or ts,open,high,low,close
+# (close is used), broadcast to every instrument, or a directory of <SYMBOL>.csv per-instrument files.
+# Rows are bar-open timestamps; bar t sees the last row at or before it (forward fill, no look-ahead).
+wq-bt run "-ts_delta(dvol, 24)" --data-dir data/ --aux dvol=data/aux/dvol_btc.csv --neutralization none
 wq-bt batch crates/wq-backtest/alphas.example.txt --data-dir data/     # many alphas, ranked by fitness
 wq-bt corr "rank(-ts_delta(close, 5))" "-ts_rank(returns, 24)" --data-dir data/   # PnL correlation
 wq-bt grid "-returns" --data-dir data/ --decays 0,4 --distances 0,0.01,0.02,0.05 --speeds 1,0.25,0.1 --cost-bps 3
