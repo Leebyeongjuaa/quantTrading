@@ -12,6 +12,7 @@ use serde_json::Value;
 
 use crate::error::{Error, Result};
 use crate::types::{Candle, MarketInfo, Order};
+use crate::ws::Position;
 
 #[derive(Clone)]
 pub struct RestClient {
@@ -299,6 +300,12 @@ impl RestClient {
         .await
     }
 
+    /// Perp positions of an account (public), from the `account` document.
+    pub async fn positions(&self, account_index: i64) -> Result<Vec<Position>> {
+        let v = self.account("index", &account_index.to_string()).await?;
+        parse_positions(&v)
+    }
+
     /// Open orders for an account. Requires an auth token (see [`crate::signer::Signer::auth_token`]).
     pub async fn active_orders(
         &self,
@@ -342,7 +349,9 @@ impl RestClient {
             ])
             .send()
             .await?;
+        let status = resp.status();
         let body = resp.text().await?;
+        rate_limit_check(status, &body)?;
         let r: SendTxResponse = serde_json::from_str(&body).map_err(|_| Error::Api {
             code: 0,
             message: body.chars().take(300).collect(),
@@ -375,7 +384,9 @@ impl RestClient {
             ])
             .send()
             .await?;
+        let status = resp.status();
         let body = resp.text().await?;
+        rate_limit_check(status, &body)?;
         let r: SendTxBatchResponse = serde_json::from_str(&body).map_err(|_| Error::Api {
             code: 0,
             message: body.chars().take(300).collect(),
@@ -390,9 +401,51 @@ impl RestClient {
     }
 }
 
+/// A rate-limited send comes back as HTTP 429, sometimes without a JSON body.
+fn rate_limit_check(status: reqwest::StatusCode, body: &str) -> Result<()> {
+    if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
+        return Err(Error::Api {
+            code: 429,
+            message: body.chars().take(300).collect(),
+        });
+    }
+    Ok(())
+}
+
+fn parse_positions(account_doc: &Value) -> Result<Vec<Position>> {
+    let account = account_doc["accounts"].get(0).ok_or_else(|| Error::Api {
+        code: 0,
+        message: "account not found".into(),
+    })?;
+    match account.get("positions") {
+        Some(p) if !p.is_null() => Ok(serde_json::from_value(p.clone())?),
+        _ => Ok(Vec::new()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn positions_from_account_document() {
+        let doc: Value = serde_json::from_str(
+            r#"{"code":200,"accounts":[{"index":7,"positions":[
+                {"market_id":0,"symbol":"ETH","sign":1,"position":"0.5000","avg_entry_price":"2000.00"},
+                {"market_id":1,"symbol":"BTC","sign":-1,"position":"0.01000","avg_entry_price":"50000.0"}]}]}"#,
+        )
+        .unwrap();
+        let p = parse_positions(&doc).unwrap();
+        assert_eq!(p.len(), 2);
+        assert_eq!(p[0].signed_size().to_string(), "0.5000");
+        assert_eq!(p[1].signed_size().to_string(), "-0.01000");
+        assert!(parse_positions(&serde_json::json!({"accounts": []})).is_err());
+        assert!(
+            parse_positions(&serde_json::json!({"accounts": [{"index": 1}]}))
+                .unwrap()
+                .is_empty()
+        );
+    }
 
     #[test]
     fn resolution_parsing() {

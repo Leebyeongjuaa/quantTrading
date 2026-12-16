@@ -3,13 +3,15 @@
 //! Secrets are read from the environment / `.env`:
 //! `LIGHTER_API_KEY_PRIVATE`, `LIGHTER_ACCOUNT_INDEX`, `LIGHTER_API_KEY_INDEX`.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{bail, Context};
 use clap::{Parser, Subcommand};
 use lighter_engine::exec::{
-    IcebergConfig, IcebergExecutor, Leg, PairConfig, PairExecutor, PairSizer, Pricing,
+    portfolio, IcebergConfig, IcebergExecutor, Leg, PairConfig, PairExecutor, PairSizer,
+    PortfolioConfig, PortfolioExecutor, Pricing,
 };
 use lighter_engine::ws::{self, WsConfig, WsEvent};
 use lighter_engine::{
@@ -190,6 +192,102 @@ enum Cmd {
         #[arg(long)]
         reduce_only: bool,
     },
+    /// Move the account to a target book: diff target weights against open positions and send
+    /// the differences as batched IOC orders, paced under the order rate limit.
+    Rebalance {
+        /// `symbol,weight` rows (weight = signed fraction of the book), or a `wq-bt`
+        /// `weights.csv` (`ts,<symbols...>` in USD), whose last row is used.
+        #[arg(long)]
+        weights: PathBuf,
+        /// Book size in USD that a weight of 1.0 stands for.
+        #[arg(long)]
+        book: Decimal,
+        /// Book size the `weights.csv` amounts were simulated with.
+        #[arg(long, default_value = "1000000")]
+        weights_book: Decimal,
+        /// Refuse a `weights.csv` whose last row is older than this.
+        #[arg(long)]
+        max_age_secs: Option<i64>,
+        /// Refuse targets whose gross exposure exceeds this multiple of `--book`.
+        #[arg(long, default_value = "1.0")]
+        max_gross: Decimal,
+        #[arg(long, default_value_t = 10)]
+        slippage_bps: u32,
+        #[arg(long, default_value_t = 2)]
+        retries: u32,
+        #[arg(long, default_value_t = 5)]
+        fill_timeout_secs: u64,
+        /// Leave a symbol alone while it is within this many USD of its target.
+        #[arg(long, default_value = "20")]
+        min_trade_usd: Decimal,
+        /// Order creations per rolling minute.
+        #[arg(long, default_value_t = 40)]
+        max_orders_per_min: usize,
+        /// Also close positions in symbols missing from the weights file.
+        #[arg(long)]
+        close_unlisted: bool,
+        /// Print the planned trades at mark prices and exit (needs no API key).
+        #[arg(long)]
+        plan: bool,
+    },
+}
+
+type Weights = Vec<(String, Decimal)>;
+
+/// Target weights as signed fractions of the book, plus the row timestamp (ms) for a
+/// `wq-bt` weights file.
+fn parse_weights(text: &str, weights_book: Decimal) -> anyhow::Result<(Weights, Option<i64>)> {
+    let rows: Vec<Vec<&str>> = text
+        .lines()
+        .map(|l| l.split('#').next().unwrap_or("").trim())
+        .filter(|l| !l.is_empty())
+        .map(|l| l.split(',').map(str::trim).collect())
+        .collect();
+    let Some(header) = rows.first() else {
+        bail!("weights file is empty");
+    };
+    let num = |s: &str| -> anyhow::Result<Decimal> {
+        if s.eq_ignore_ascii_case("nan") || s.is_empty() {
+            return Ok(Decimal::ZERO);
+        }
+        s.parse::<Decimal>()
+            .or_else(|_| Decimal::from_scientific(s))
+            .with_context(|| format!("bad weight `{s}`"))
+    };
+    if header[0] == "ts" {
+        if weights_book <= Decimal::ZERO {
+            bail!("--weights-book must be positive");
+        }
+        let last = rows
+            .last()
+            .filter(|_| rows.len() > 1)
+            .context("no weight rows")?;
+        if last.len() != header.len() {
+            bail!(
+                "last row has {} columns, header has {}",
+                last.len(),
+                header.len()
+            );
+        }
+        let ts = last[0].parse::<f64>().context("bad ts")? as i64;
+        let mut out = Vec::new();
+        for (sym, v) in header[1..].iter().zip(&last[1..]) {
+            out.push((sym.to_string(), num(v)? / weights_book));
+        }
+        return Ok((out, Some(ts)));
+    }
+    let mut out = Vec::new();
+    for (i, r) in rows.iter().enumerate() {
+        if r.len() != 2 {
+            bail!("expected `symbol,weight`, got `{}`", r.join(","));
+        }
+        match num(r[1]) {
+            Ok(w) => out.push((r[0].to_string(), w)),
+            Err(_) if i == 0 => {} // header line
+            Err(e) => return Err(e),
+        }
+    }
+    Ok((out, None))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
@@ -776,6 +874,115 @@ async fn main() -> anyhow::Result<()> {
                 report.net_notional()
             );
         }
+        Cmd::Rebalance {
+            weights,
+            book,
+            weights_book,
+            max_age_secs,
+            max_gross,
+            slippage_bps,
+            retries,
+            fill_timeout_secs,
+            min_trade_usd,
+            max_orders_per_min,
+            close_unlisted,
+            plan,
+        } => {
+            let text = std::fs::read_to_string(&weights)
+                .with_context(|| format!("read {}", weights.display()))?;
+            let (fractions, ts) = parse_weights(&text, weights_book)?;
+            if let Some(ts) = ts {
+                let age = chrono::Utc::now().timestamp() - ts / 1000;
+                println!("weights row ts={ts} ({age} s old)");
+                if max_age_secs.is_some_and(|max| age > max) {
+                    bail!(
+                        "weights row is {age} s old (limit {} s)",
+                        max_age_secs.unwrap()
+                    );
+                }
+            }
+            let gross: Decimal = fractions.iter().map(|(_, w)| w.abs()).sum();
+            let net: Decimal = fractions.iter().map(|(_, w)| *w).sum();
+            if book <= Decimal::ZERO {
+                bail!("--book must be positive");
+            }
+            if gross > max_gross {
+                bail!("gross exposure {gross} exceeds --max-gross {max_gross}");
+            }
+            println!(
+                "targets: {} symbols, gross {} USD, net {} USD",
+                fractions.len(),
+                (gross * book).round_dp(2),
+                (net * book).round_dp(2)
+            );
+            let pcfg = PortfolioConfig {
+                targets: fractions.into_iter().map(|(s, w)| (s, w * book)).collect(),
+                slippage_bps,
+                max_retries: retries,
+                fill_timeout: Duration::from_secs(fill_timeout_secs),
+                min_trade_usd,
+                max_orders_per_min,
+                close_unlisted,
+            };
+            if plan {
+                let catalog = MarketCatalog::load(&rest).await?;
+                let trades =
+                    portfolio::preview(&rest, &catalog, cfg.require_account()?, &pcfg).await?;
+                println!(
+                    "{:<10} {:<4} {:>16} {:>14} {:>12} reduce_only",
+                    "symbol", "side", "size", "mark", "usd"
+                );
+                for t in &trades {
+                    println!(
+                        "{:<10} {:<4} {:>16} {:>14} {:>12} {}",
+                        t.symbol,
+                        t.side.to_string(),
+                        t.size,
+                        t.ref_price,
+                        t.notional().round_dp(2),
+                        t.reduce_only
+                    );
+                }
+                let total: Decimal = trades.iter().map(|t| t.notional()).sum();
+                println!("orders={} notional={}", trades.len(), total.round_dp(2));
+                return Ok(());
+            }
+            let gw = build_gateway(&cfg, &rest, cli.dry_run).await?;
+            let report = PortfolioExecutor::new(&gw, &cfg.ws_url).run(pcfg).await?;
+            let opt = |v: Option<Decimal>, dp: u32| {
+                v.map(|x| x.round_dp(dp).to_string())
+                    .unwrap_or_else(|| "-".into())
+            };
+            println!(
+                "{:<10} {:>12} {:>14} {:>14} {:>14} {:>9} {:>12}",
+                "symbol", "target_usd", "start", "end", "filled", "cost_bps", "residual_usd"
+            );
+            for s in &report.symbols {
+                println!(
+                    "{:<10} {:>12} {:>14} {:>14} {:>14} {:>9} {:>12}",
+                    s.symbol,
+                    s.target_usd.round_dp(2),
+                    s.start_position,
+                    s.position,
+                    s.filled,
+                    opt(s.cost_bps(), 2),
+                    opt(s.residual_usd(), 2)
+                );
+            }
+            println!(
+                "rounds={} orders={} traded={} cost_usd={} cost_bps={} residual_usd={} positions_verified={}",
+                report.rounds,
+                report.orders_sent,
+                report.traded_notional().round_dp(2),
+                report.cost_usd().round_dp(2),
+                opt(report.cost_bps(), 2),
+                report.residual_usd().round_dp(2),
+                report.positions_verified
+            );
+            if let Some(e) = &report.error {
+                bail!("rebalance stopped early: {e}");
+            }
+        }
     }
     Ok(())
 }
@@ -802,4 +1009,36 @@ async fn build_gateway(
         catalog,
         dry_run,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn weights_from_symbol_rows() {
+        let (w, ts) =
+            parse_weights("symbol,weight\nETH,0.1\n# note\nBTC, -0.05\n", Decimal::ONE).unwrap();
+        assert_eq!(ts, None);
+        assert_eq!(
+            w,
+            [
+                ("ETH".to_string(), Decimal::new(1, 1)),
+                ("BTC".to_string(), Decimal::new(-5, 2))
+            ]
+        );
+        assert!(parse_weights("ETH,0.1\nBTC,x\n", Decimal::ONE).is_err());
+        assert!(parse_weights("", Decimal::ONE).is_err());
+    }
+
+    #[test]
+    fn weights_from_backtest_file_use_the_last_row() {
+        let text = "ts,ETH,BTC,SOL\n1000,1.00,2.00,3.00\n2000,100000.00,-50000.00,NaN\n";
+        let (w, ts) = parse_weights(text, Decimal::from(1_000_000)).unwrap();
+        assert_eq!(ts, Some(2000));
+        assert_eq!(w[0], ("ETH".to_string(), Decimal::new(1, 1)));
+        assert_eq!(w[1], ("BTC".to_string(), Decimal::new(-5, 2)));
+        assert_eq!(w[2], ("SOL".to_string(), Decimal::ZERO));
+        assert!(parse_weights("ts,ETH\n", Decimal::ONE).is_err());
+    }
 }
