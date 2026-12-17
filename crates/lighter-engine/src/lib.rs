@@ -7,7 +7,8 @@
 //! * [`ws`]      – WebSocket stream: order books, own orders, account state, auto-reconnect.
 //! * [`nonce`]   – per-API-key nonce manager (optimistic, resyncs on failure).
 //! * [`gateway`] – decimal-aware order gateway: rounding, min-size checks, sign + submit.
-//! * [`exec`]    – execution algos built on the above: iceberg slicing and two-leg pair orders.
+//! * [`exec`]    – execution algos built on the above: iceberg slicing, two-leg pair orders
+//!   and portfolio rebalancing.
 //!
 //! Everything that touches the network is `async` (tokio). Nothing here holds the private key
 //! except the signer; the key is read from `LIGHTER_API_KEY_PRIVATE` by [`config::Config`].
