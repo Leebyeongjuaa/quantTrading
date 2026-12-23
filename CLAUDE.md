@@ -24,6 +24,7 @@ quantTrading/
 │   │   ├── src/binance.rs           # Binance futures archive backfill + splice (history before Lighter)
 │   │   ├── src/exec/iceberg.rs      # IcebergPlanner (pure state machine) + IcebergExecutor
 │   │   ├── src/exec/pair.rs         # PairExecutor (batched IOC legs) + PairSizer
+│   │   ├── src/exec/portfolio.rs    # PortfolioExecutor: N-name rebalance to target notionals (`lighter-cli rebalance`)
 │   │   ├── src/bin/lighter-cli.rs   # CLI
 │   │   └── examples/sign_vector.rs  # deterministic signed tx for the Go cross-check
 │   └── statarb-backtest/            # pairs backtester (lib + `statarb-bt` bin)

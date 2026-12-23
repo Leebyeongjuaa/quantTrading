@@ -22,6 +22,14 @@ pub enum Error {
     Execution(String),
 }
 
+impl Error {
+    /// The API refused the request for rate limiting (HTTP 429 or a "too many requests" body).
+    pub fn is_rate_limited(&self) -> bool {
+        matches!(self, Error::Api { code, message }
+            if *code == 429 || message.to_ascii_lowercase().contains("too many"))
+    }
+}
+
 pub type Result<T> = std::result::Result<T, Error>;
 
 impl From<lighters::Error> for Error {
