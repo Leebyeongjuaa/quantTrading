@@ -109,6 +109,11 @@ pub struct Settings {
     /// average over this many bars (0/1 = off). Applied after neutralization and scaling, so
     /// gross exposure can fall below the book when targets flip; it is not rescaled.
     pub smooth: usize,
+    /// Hard cap on |weight| as a fraction of booksize (0 = off). Unlike `truncation`, the
+    /// excess is not redistributed: gross exposure falls when few names are active, so a
+    /// sparse book (e.g. `keep_if` leaving 2-3 names) cannot put a third of the book on one
+    /// instrument. Applied after truncation.
+    pub max_weight: f64,
 }
 
 impl Default for Settings {
@@ -133,6 +138,7 @@ impl Default for Settings {
             min_signal_scope: DistanceScope::Portfolio,
             min_signal_change: 0.0,
             smooth: 0,
+            max_weight: 0.0,
         }
     }
 }
@@ -187,6 +193,14 @@ pub fn weights_from_alpha_budget(alpha: &mut [f64], mask: &[bool], s: &Settings,
     scale_row(alpha, budget);
     if s.truncation > 0.0 && s.truncation < 1.0 {
         truncate_row(alpha, s.truncation);
+    }
+    if s.max_weight > 0.0 {
+        let cap = s.max_weight * budget;
+        for a in alpha.iter_mut() {
+            if a.is_finite() && a.abs() > cap {
+                *a = a.signum() * cap;
+            }
+        }
     }
     for a in alpha.iter_mut() {
         if !a.is_finite() {
@@ -664,6 +678,7 @@ mod tests {
             min_signal_scope: DistanceScope::Portfolio,
             min_signal_change: 0.0,
             smooth: 0,
+            max_weight: 0.0,
         }
     }
 
@@ -944,6 +959,27 @@ mod tests {
         weights_from_alpha(&mut row, &[true; 4], &s);
         assert!(row.iter().all(|w| w.abs() <= 30.0 + 1e-6));
         assert!((row.iter().map(|v| v.abs()).sum::<f64>() - 100.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn max_weight_caps_without_redistributing() {
+        // Two active names: truncation 0.1 is infeasible (needs >= 10 names) and is skipped,
+        // so each side holds 50% of the book. max_weight 0.25 clips both and lets gross fall.
+        let mut s = settings();
+        s.truncation = 0.1;
+        let mut row = vec![1.0, f64::NAN, f64::NAN, -1.0];
+        weights_from_alpha(&mut row, &[true; 4], &s);
+        assert!((row[0] - 50.0).abs() < 1e-9 && (row[3] + 50.0).abs() < 1e-9);
+        s.max_weight = 0.25;
+        let mut row = vec![1.0, f64::NAN, f64::NAN, -1.0];
+        weights_from_alpha(&mut row, &[true; 4], &s);
+        assert!((row[0] - 25.0).abs() < 1e-9 && (row[3] + 25.0).abs() < 1e-9);
+        assert!((row.iter().map(|v| v.abs()).sum::<f64>() - 50.0).abs() < 1e-9);
+        // Names under the cap are untouched.
+        let mut row = vec![1.0, 1.0, 1.0, -3.0];
+        weights_from_alpha(&mut row, &[true; 4], &s);
+        assert!((row[3] + 25.0).abs() < 1e-9);
+        assert!(row[..3].iter().all(|w| (w - 100.0 / 6.0).abs() < 1e-9));
     }
 
     #[test]

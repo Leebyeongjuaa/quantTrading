@@ -24,6 +24,7 @@ quantTrading/
 │   │   ├── src/binance.rs           # Binance futures archive backfill + splice (history before Lighter)
 │   │   ├── src/exec/iceberg.rs      # IcebergPlanner (pure state machine) + IcebergExecutor
 │   │   ├── src/exec/pair.rs         # PairExecutor (batched IOC legs) + PairSizer
+│   │   ├── src/exec/portfolio.rs    # PortfolioExecutor: N-name rebalance to target notionals (`lighter-cli rebalance`)
 │   │   ├── src/bin/lighter-cli.rs   # CLI
 │   │   └── examples/sign_vector.rs  # deterministic signed tx for the Go cross-check
 │   └── statarb-backtest/            # pairs backtester (lib + `statarb-bt` bin)
@@ -38,7 +39,7 @@ quantTrading/
 │       ├── src/panel.rs             # per-instrument CSVs -> aligned field matrices
 │       ├── src/expr.rs              # alpha expression parser (calls, kwargs, ternary)
 │       ├── src/ops.rs               # operator library: element-wise, cross-sectional, ts_*
-│       ├── src/sim.rs               # decay -> universe -> neutralize -> scale -> truncate -> PnL
+│       ├── src/sim.rs               # decay -> universe -> neutralize -> scale -> truncate -> max-weight cap -> PnL
 │       ├── src/metrics.rs           # Sharpe, returns, turnover, fitness, margin, IC, drawdown
 │       ├── src/bin/wq-bt.rs         # run / batch / corr / check / ops / info
 │       └── alphas.example.txt       # sample alphas for `wq-bt batch`

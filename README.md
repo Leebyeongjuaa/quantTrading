@@ -4,7 +4,7 @@ Rust workspace with two independent crates:
 
 | crate | binary | purpose |
 |---|---|---|
-| `crates/lighter-engine` | `lighter-cli` | Live trading engine for the [Lighter](https://lighter.xyz) perp DEX: signer, REST, WebSocket, order gateway, iceberg and pair executors |
+| `crates/lighter-engine` | `lighter-cli` | Live trading engine for the [Lighter](https://lighter.xyz) perp DEX: signer, REST, WebSocket, order gateway, iceberg, pair and portfolio-rebalance executors |
 | `crates/statarb-backtest` | `statarb-bt` | Event-driven pairs / stat-arb backtester for 10-minute bars (any fixed interval works) |
 | `crates/wq-backtest` | `wq-bt` | WorldQuant-BRAIN-style cross-sectional alpha backtester: expression language, decay / neutralization / truncation, Sharpe / turnover / fitness / margin |
 
@@ -50,6 +50,8 @@ lighter-cli cancel-all
 lighter-cli iceberg --symbol ETH --side buy --total 5 --display 0.25 --peg-ticks 1 --jitter-pct 20
 lighter-cli iceberg --symbol ETH --side sell --total 5 --display 0.5 --price 1800 --refill-at 0.8
 lighter-cli pair --long ETH --short BTC --notional 5000 --beta 0.89 --slippage-bps 10
+lighter-cli rebalance --weights targets.csv --book 20000 --plan            # planned trades at mark prices, sends nothing
+lighter-cli rebalance --weights wq-out/weights.csv --book 20000 --max-age-secs 5400 --close-unlisted
 ```
 
 Every command accepts `--network testnet` and `--dry-run` (sign but do not send).
@@ -74,6 +76,16 @@ Every command accepts `--network testnet` and `--dry-run` (sign but do not send)
 * **Pair** signs both IOC legs with consecutive nonces and submits them in one `sendTxBatch`,
   prices them off the live book with a slippage cap, retries unfilled remainders, and reports the
   net notional left over.
+* **Rebalance** moves the whole account to a target book (e.g. the 30-name cross-sectional
+  mix). Targets are `symbol,weight` rows (signed fraction of `--book`) or the last row of a
+  `wq-bt` / `combine.py` `weights.csv` (USD on a `--weights-book` of 1,000,000). Each round diffs
+  targets against open positions at the live mid, skips differences under `--min-trade-usd`,
+  and sends the rest as IOC limits in `sendTxBatch` chunks of up to 50, largest notional first.
+  Order creation is paced at `--max-orders-per-min` (default 40, Lighter's per-type limit) over
+  a rolling minute, HTTP 429 is retried with backoff, and unfilled remainders are re-planned
+  for `--retries` rounds. Positions are read from REST before and after; the report gives
+  per-symbol fills, cost in bps against the arrival mid, and the residual to target.
+  `--max-gross` (default 1.0) rejects targets above that multiple of the book.
 
 ## Stat-arb backtester
 
@@ -116,6 +128,10 @@ lighter-cli candles-universe --top 30 --asset-class crypto --exclude PAXG --reso
 wq-bt info --data-dir data/
 wq-bt run "rank(-ts_delta(close, 5))" --data-dir data/ --delay 1 --decay 4 --truncation 0.1 --out wq-out
 wq-bt run "-ts_corr(rank(close), rank(volume), 24)" --data-dir data/ --bar 4h --universe 10 --cost-bps 3
+# external series as extra fields (e.g. Deribit DVOL): CSV with ts,value or ts,open,high,low,close
+# (close is used), broadcast to every instrument, or a directory of <SYMBOL>.csv per-instrument files.
+# Rows are bar-open timestamps; bar t sees the last row at or before it (forward fill, no look-ahead).
+wq-bt run "-ts_delta(dvol, 24)" --data-dir data/ --aux dvol=data/aux/dvol_btc.csv --neutralization none
 wq-bt batch crates/wq-backtest/alphas.example.txt --data-dir data/     # many alphas, ranked by fitness
 wq-bt corr "rank(-ts_delta(close, 5))" "-ts_rank(returns, 24)" --data-dir data/   # PnL correlation
 wq-bt grid "-returns" --data-dir data/ --decays 0,4 --distances 0,0.01,0.02,0.05 --speeds 1,0.25,0.1 --cost-bps 3
@@ -131,7 +147,7 @@ gate stays closed (0 = hold). The gate measures either price travel (`--gate pri
 with the number of instruments) or signal drift (`--gate signal`: pending turnover
 `sum|target - held| / booksize`, or `--gate signal-change`: `sum|target_t - target_{t-1}|`
 accumulated since the last trade). `--smooth N` holds the trailing N-bar simple moving average
-of the scaled target weights (position smoothing, applied before the gate). `--rebalance 1h`
+of the scaled target weights (position smoothing, applied before the gate). `--max-weight 0.25` is a hard cap on |weight| (fraction of book) that is not redistributed: `--truncation` keeps gross constant and is skipped when fewer than 1/truncation names are active, so a `keep_if` book with 2-3 names can hold 50% in one instrument without it. `--rebalance 1h`
 trades only when the signal bar closes on the hour and holds in between, so on a 5m panel
 `--delay 1 --rebalance 1h` means "signal at the hour, executed 5 minutes later, held for the
 hour". `grid` sweeps

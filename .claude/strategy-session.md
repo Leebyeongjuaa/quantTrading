@@ -22,7 +22,7 @@ When the user says they want to build a new strategy, the integration session:
   `crates/lighter-engine`(Lighter perp DEX, `lighter-cli`). `CLAUDE.md`와 `README.md`를 먼저 읽으세요.
 - 기존 전략 노트(`research/*.md`)와 `.claude/skills/wq-report` 스킬(차트 페이지: `--intro`,
   `--table`, `--note`, 수수료 0/1/2bps)을 참고하세요. 이 전략의 노트는 `research/<slug>.md`에 새로 만드세요.
-- 연산자 목록은 `wq-bt ops`. 새 연산자가 필요하면 직접 추가하지 말고 통합 세션에 요청하세요
+- 연산자 목록은 `wq-bt ops`. 외부 시계열(IV, 펀딩 등)은 `--aux name=path`로 필드로 넣을 수 있다(README 참고). 새 연산자가 필요하면 직접 추가하지 말고 통합 세션에 요청하세요
   (엔진 코드와 공용 툴링은 통합 세션 소유).
 
 데이터(새 컨테이너에는 없음; 스냅샷 복원이 먼저, Lighter 다운로드는 최신 봉 보충에만):
