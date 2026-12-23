@@ -86,6 +86,11 @@ struct SimArgs {
     /// this many bars (0 = off). Applied after scaling, before the gate.
     #[arg(long, default_value_t = 0)]
     smooth: usize,
+    /// Hard cap on |weight| as a fraction of booksize (0 = off). Excess is dropped, not
+    /// redistributed, so gross falls when few names are active (truncation is skipped when
+    /// fewer than 1/truncation names are active; this still applies).
+    #[arg(long, default_value_t = 0.0)]
+    max_weight: f64,
     /// Signal noise floor (alpha units, 0 = off): portfolio scope holds the book when the mean
     /// |alpha| over the universe is below it; instrument scope holds only the quiet names.
     #[arg(long, default_value_t = 0.0)]
@@ -128,6 +133,7 @@ impl SimArgs {
             min_signal_scope: self.min_signal_scope,
             min_signal_change: self.min_signal_change,
             smooth: self.smooth,
+            max_weight: self.max_weight,
         }
     }
 }

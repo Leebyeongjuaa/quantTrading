@@ -39,7 +39,7 @@ quantTrading/
 │       ├── src/panel.rs             # per-instrument CSVs -> aligned field matrices
 │       ├── src/expr.rs              # alpha expression parser (calls, kwargs, ternary)
 │       ├── src/ops.rs               # operator library: element-wise, cross-sectional, ts_*
-│       ├── src/sim.rs               # decay -> universe -> neutralize -> scale -> truncate -> PnL
+│       ├── src/sim.rs               # decay -> universe -> neutralize -> scale -> truncate -> max-weight cap -> PnL
 │       ├── src/metrics.rs           # Sharpe, returns, turnover, fitness, margin, IC, drawdown
 │       ├── src/bin/wq-bt.rs         # run / batch / corr / check / ops / info
 │       └── alphas.example.txt       # sample alphas for `wq-bt batch`
