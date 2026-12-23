@@ -257,6 +257,41 @@ baseline's held weights (`week_attrib.py`, `side_split.py`):
   dip book carries the market's drawdown. The right fix is a cap on a single name's weight or an
   intrabar stop on the short side, both of which need engine support (open item 4).
 
+### Per-name weight cap (`--max-weight`, added by the integration session 2026-12-23)
+
+`--truncation 0.1` is skipped when fewer than 1/truncation names are active, so with 1-3 names
+in this book it never bound (hence a -33% ZEC weight). `--max-weight c` hard-clips |w| ≤ c · book
+and does not redistribute, so gross falls.
+
+| variant | Sharpe 0 / 1 / 2 bps | annual | turn/day | margin | max DD | gross | 12-15..23 week | worst short bar |
+|---|---|---|---|---|---|---|---|---|
+| baseline (no cap) | 2.37 / 1.37 / 0.37 | +61% | 708% | 2.37 | 17% | 21% | -8.65% | -8.3% (UNI) |
+| cap 0.25 | 2.49 / 1.40 / 0.29 | +39% | 470% | 2.27 | 13% | 15% | -6.2% | -4.2% (UNI) |
+| cap 0.15 | 2.59 / 1.42 / 0.23 | +27% | 337% | 2.20 | 10% | 11% | | |
+| cap 0.10 | 2.49 / 1.32 / 0.13 | +20% | 255% | 2.11 | 9% | 9% | | |
+| z ≥ 1.5, cap 0.25 | 2.72 / 1.22 / -0.28 | +60% | 905% | 1.81 | 13% | 35% | | |
+| z ≥ 1.5, cap 0.15 | 2.59 / 1.00 / -0.59 | +40% | 668% | 1.63 | 10% | 27% | | |
+| 20 dynamic, cap 0.25 | 2.22 / 1.27 / 0.31 | +30% | 357% | 2.33 | 11% | 11% | | |
+| dips only neutral, cap 0.25 | 1.69 / 0.88 / 0.06 | +16% | 218% | 2.07 | 8% | 7% | | |
+
+- The cap scales the tail with the gross: max DD / average gross is 0.81 without a cap, 0.87 at
+  0.25, 0.9 at 0.15. Sharpe is flat (2.4-2.6), margin slips 0.1-0.3 bps because the clipped
+  bars were the high-margin ones, and the 12-22 ZEC squeeze still costs 2.8% (was 4.5%). Per
+  deployed dollar nothing improves; the cap is a position-size rule, not an edge.
+- It helps z 1.5 more (2.51 → 2.72, MDD 27% → 13%) because with 1.4 names a side the clip binds
+  selectively, but z 1.5 stays negative after 2 bps.
+- Use: for a sleeve in a combined book, cap 0.25 at z 2 is the sane default (same Sharpe, MDD
+  13%, one pair cannot hold the whole book). Do not expect it to fix the short-side tail.
+
+Reproduction (baseline flags: `--delay 0 --decay 0`, neutral, book 1,000,000):
+
+```
+C='ts_r2(log(close), 48) >= 0.3 && abs(ts_resid_z(log(close), 48)) >= 2 && ts_resid_z(log(close), 48) * ts_slope(log(close), 48) < 0'
+wq-bt run "keep_if(-ts_resid(log(close), 48), $C)" --data-dir data/crypto30_long --delay 0 --decay 0 --out runs/base
+wq-bt run "keep_if(-ts_resid(log(close), 48), $C)" --data-dir data/crypto30_long --delay 0 --decay 0 --max-weight 0.25 --out runs/cap25
+wq-bt run "keep_if(-ts_resid(log(close), 48), $C && ts_slope(log(close), 48) > 0)" --data-dir data/crypto30_long --delay 0 --decay 0 --out runs/dips_neutral
+```
+
 ### Findings
 
 - Window 48h and residual weighting are the load-bearing choices; 24h/96h windows lose 0.5-2.0
@@ -309,7 +344,8 @@ weeks including the 12-15 .. 12-23 loss week; the 5m snapshot now starts 2026-06
    minimum number of bars after the shock clears, to cut the entry/exit churn.
 3. Combine with the 24h residual reversal as a conviction overlay (larger weight when the shock
    is counter-trend). See `combination.md` for the netted-book version.
-4. ~~Understand the 2026-10/11 drawdown.~~ Done above: short-side squeezes, market-regime gates
-   do not help. Next: ask the integration session for a per-name weight cap (e.g. max 25% of
-   book per name, so one pair cannot hold the whole book) and/or an intrabar stop, then re-test
-   the short side; alternatively size the short side at half the long side's weight.
+4. ~~Understand the 2026-10/11 drawdown.~~ Done: short-side squeezes, market-regime gates do
+   not help. ~~Per-name weight cap.~~ Tested (`--max-weight`): scales the tail with gross, no
+   change per deployed dollar. Still untested: asymmetric short sizing (`--short-scale`, not in
+   the engine yet; expected to land between the baseline 2.37 / 0.37 and dips-only 2.16 / 0.47)
+   and an intrabar stop, which the bar simulator cannot express.
